@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 3 GAN 生成对抗网络 · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap03" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第三章 · 深度生成模型里程碑 · 对应原课件 82 页</div>
+          <h1 class="chapter-title">Chap 3：GAN 生成对抗网络</h1>
+          <p class="chapter-subtitle">
+            让 AI 真正学会“无中生有”的颠覆性架构：从生成器与判别器“左右互搏”的直觉出发，深挖为何单靠自编码器或单靠判别器都行不通；完整推导 GAN 极小极大博弈与 JS 散度的数学等价性，再一步步攻克 JS 散度梯度消失顽疾（MMGAN→NSGAN→LSGAN→WGAN / WGAN-GP / 谱归一化），最后收官条件生成（cGAN、Pix2Pix、PatchGAN、StackGAN 与 VAE-GAN）。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 35 分钟 · 速通约 8 分钟</span>
+            <span class="meta-chip">🧪 内置 2 个交互实验 + 9 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末必考数学推导 + 改进流派（含 10 题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇背景铺垫与类比故事，仅保留<strong>必背定义、核心公式、原图要点、对比表、易错陷阱与自测题</strong>。如需某段详细白话解释，随时点右上角切回「📖 精读模式」。
+        </div>
+
+        <!-- 全章考前速通核心总览卡 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. GAN 交替训练两步法</h4>
+              <p><strong>Step 1</strong> 固定 $G$ 训 $D$（真图打 1，假图打 0）；<strong>Step 2</strong> 固定 $D$ 训 $G$（让 $D(G(z))\to 1$ 骗过判别器）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. 为何 G 与 D 缺一不可</h4>
+              <p>单靠 $G$（像素 MSE）抓不住全局结构相关性易模糊；单靠 $D$ 无法穷举生成且缺高质量负样本——<strong>GAN 实现双向互补</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. 必考数学推导</h4>
+              <p>最优判别器 $D^*(x) = \frac{P_{data}}{P_{data}+P_G}$；代入得 $\max_D V(G,D) = \mathbf{-2\log 2 + 2\text{JSD}(P_{data}\|P_G)}$。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. 工程必改：NSGAN</h4>
+              <p>原始 MMGAN 的 $\log(1-D)$ 在初期 $D\approx 0$ 处梯度极小；实战改最小化 <strong>$-\log D(G(z))$（NSGAN）</strong>，初期梯度陡峭！</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. LSGAN 与 WGAN 破局</h4>
+              <p>高维低维流形使 $P_G, P_{data}$ 几乎不重叠→JSD 恒为 $\log 2$ 梯度归零；<strong>LSGAN</strong> 改回归，<strong>WGAN</strong> 用推土机距离 + <strong>1-Lipschitz</strong>（WGAN-GP / 谱归一化）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. Conditional GAN 陷阱</h4>
+              <p>$G(c,z)$ 结合条件生成；<strong>$D(c,x)$ 必须同时看条件 $c$ 和图像 $x$</strong>，且加入“真图+错条件”负样本，否则 $G$ 直接无视条件！</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: GAN 基本概念与交替对抗训练 (Slides P4-P17)
+             ================================================================ -->
+        <h2 id="sec-principle" data-toc="3.1 GAN 原理与两步交替训练"><span class="sec-num">3.1</span> GAN 基本直觉与交替对抗训练（对应 P4–P17）</h2>
+
+        <div class="deep-only">
+          <p>
+            前面两章学的分类网络，输入一张图、输出一个标签（“猫”或“狗”）；而 <span class="term" data-term="gan">GAN（Generative Adversarial Network，生成对抗网络）</span> 要干一件更具创造力的事：<strong>从一串简单的随机数字里，凭空画出一张逼真的二次元头像或写出一句通顺的句子！</strong>
+          </p>
+          <div class="callout callout-intuition">
+            <div class="callout-title">💡 大白话类比：枯叶蝶与捕食者的演化军备竞赛（课件 P7–P9）</div>
+            <p>
+              自然界中，蝴蝶（<strong>Generator 生成器</strong>）为了活命拼命伪装成枯叶——先变棕色，再长出叶脉；鸟类捕食者（<strong>Discriminator 判别器</strong>）为了吃饱不断升级眼力——先学会看颜色，再学会识破叶脉。正是在这种“造假者 vs 鉴宝师”的<strong>对抗（Adversarial）</strong>博弈中，双方被迫共同进化到极致！
+            </p>
+          </div>
+        </div>
+
+        <p>
+          GAN 由两个相互博弈的神经网络组成（课件 P6）：
+        </p>
+        <ul>
+          <li><strong><span class="term" data-term="generator">Generator（生成器 $G$）</span></strong>：输入一个从简单先验分布（如正态分布）采样的低维随机噪声向量 $\mathbf{z}$，输出高维生成对象 $\tilde{\mathbf{x}} = G(\mathbf{z})$（如一张图像）。</li>
+          <li><strong><span class="term" data-term="discriminator">Discriminator（判别器 $D$）</span></strong>：输入一张图像 $\mathbf{x}$，输出一个标量分数 $D(\mathbf{x}) \in (0, 1)$——<strong>分数越大代表越像真图（1），越小代表越像假图（0）</strong>。</li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap03/slide08_adversarial_evolution.png" alt="课件 P8 GAN 生成器与判别器共同进化" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P8</span>
+            <strong>对抗共同进化（Adversarial Evolution）</strong>：第 1 代 $G_{v1}$ 只会吐模糊色块，$D_{v1}$ 轻松识破；$G_{v2}$ 被逼学会画出眼睛和发色，$D_{v2}$ 跟着升级挑出五官畸形；经过 50,000 次交替迭代（P14–P17），二次元人脸已经栩栩如生！
+          </div>
+        </div>
+
+        <!-- 自绘高清矢量图：GAN 两步交替训练闭环 -->
+        <div class="figure-card exam-highlight">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 260" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="c3-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+                <marker id="c3-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+                </marker>
+              </defs>
+              <!-- Step 1 box -->
+              <rect x="14" y="14" width="384" height="232" rx="12" fill="var(--bg-elevated)" stroke="#16a34a" stroke-width="1.8"/>
+              <text x="206" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#15803d">Step 1：固定 G，训练判别器 D（二分类）</text>
+
+              <rect x="30" y="64" width="90" height="40" rx="8" fill="#dcfce7" stroke="#16a34a"/>
+              <text x="75" y="88" text-anchor="middle" font-size="11.5" font-weight="800" fill="#166534">真实样本 x</text>
+
+              <rect x="30" y="136" width="56" height="40" rx="8" fill="#f1f5f9" stroke="#64748b"/>
+              <text x="58" y="160" text-anchor="middle" font-size="11.5" font-weight="800" fill="#334155">噪声 z</text>
+              <line x1="86" y1="156" x2="108" y2="156" stroke="#475569" stroke-width="1.8" marker-end="url(#c3-arr)"/>
+
+              <rect x="112" y="134" width="76" height="44" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="4,3"/>
+              <text x="150" y="154" text-anchor="middle" font-size="12" font-weight="800" fill="#475569">G (冻结)</text>
+              <text x="150" y="170" text-anchor="middle" font-size="10" fill="#64748b">生成假图 x̃</text>
+
+              <line x1="120" y1="84" x2="220" y2="108" stroke="#16a34a" stroke-width="2" marker-end="url(#c3-arr)"/>
+              <line x1="188" y1="156" x2="220" y2="132" stroke="#475569" stroke-width="2" marker-end="url(#c3-arr)"/>
+
+              <rect x="224" y="92" width="76" height="56" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+              <text x="262" y="117" text-anchor="middle" font-size="13" font-weight="800" fill="#15803d">D (更新)</text>
+              <text x="262" y="135" text-anchor="middle" font-size="10" fill="#166534">最大化 Ṽ</text>
+
+              <line x1="300" y1="112" x2="326" y2="92" stroke="#16a34a" stroke-width="1.8" marker-end="url(#c3-arr)"/>
+              <line x1="300" y1="128" x2="326" y2="148" stroke="#e11d48" stroke-width="1.8" marker-end="url(#c3-red)"/>
+              <text x="358" y="92" text-anchor="middle" font-size="11.5" font-weight="800" fill="#16a34a">真 → 1</text>
+              <text x="358" y="152" text-anchor="middle" font-size="11.5" font-weight="800" fill="#e11d48">假 → 0</text>
+              <text x="206" y="218" text-anchor="middle" font-size="11" fill="var(--text-secondary)">θ_d ← θ_d + η ∇ [log D(x) + log(1−D(G(z)))]</text>
+
+              <!-- Step 2 box -->
+              <rect x="418" y="14" width="388" height="232" rx="12" fill="var(--bg-elevated)" stroke="#2563eb" stroke-width="1.8"/>
+              <text x="612" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#1d4ed8">Step 2：固定 D，串联训练生成器 G（欺骗 D）</text>
+
+              <rect x="434" y="94" width="56" height="44" rx="8" fill="#f1f5f9" stroke="#64748b"/>
+              <text x="462" y="120" text-anchor="middle" font-size="11.5" font-weight="800" fill="#334155">噪声 z</text>
+              <line x1="490" y1="116" x2="516" y2="116" stroke="#2563eb" stroke-width="2" marker-end="url(#c3-arr)"/>
+
+              <rect x="520" y="88" width="84" height="56" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+              <text x="562" y="113" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">G (更新)</text>
+              <text x="562" y="131" text-anchor="middle" font-size="10" fill="#1d4ed8">生成假图 x̃</text>
+
+              <line x1="604" y1="116" x2="634" y2="116" stroke="#2563eb" stroke-width="2" marker-end="url(#c3-arr)"/>
+
+              <rect x="638" y="88" width="82" height="56" rx="10" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="4,3"/>
+              <text x="679" y="113" text-anchor="middle" font-size="13" font-weight="800" fill="#475569">D (冻结)</text>
+              <text x="679" y="131" text-anchor="middle" font-size="10" fill="#64748b">只传梯度不改权</text>
+
+              <line x1="720" y1="116" x2="746" y2="116" stroke="#2563eb" stroke-width="2" marker-end="url(#c3-arr)"/>
+              <rect x="750" y="94" width="44" height="44" rx="8" fill="#fef3c7" stroke="#d97706"/>
+              <text x="772" y="115" text-anchor="middle" font-size="11" font-weight="800" fill="#92400e">目标</text>
+              <text x="772" y="130" text-anchor="middle" font-size="11.5" font-weight="800" fill="#d97706">→ 1</text>
+
+              <!-- Gradient backprop arrow -->
+              <path d="M 768 144 C 750 184, 600 184, 566 150" fill="none" stroke="#e11d48" stroke-width="2.2" stroke-dasharray="5,3" marker-end="url(#c3-red)"/>
+              <text x="665" y="191" text-anchor="middle" font-size="11" font-weight="800" fill="#e11d48">反向传播梯度穿过冻结的 D，指导 G 修改像素！</text>
+              <text x="612" y="218" text-anchor="middle" font-size="11" fill="var(--text-secondary)">θ_g ← θ_g + η ∇ [log D(G(z))]（实战 NSGAN 写法）</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘训练闭环图</span>
+            <strong>GAN 交替训练核心流程（对应课件 P10–P13）</strong>：注意 Step 2 把 $G$ 和 $D$ 拼成一个更大的串联网络——<strong>必须冻结 $D$ 的参数</strong>只更新 $G$，否则 $D$ 会偷懒直接把自己的偏置调大到对所有假图都输出 1！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: 为什么单靠 G 或单靠 D 不行？ (Slides P18-P36)
+             ================================================================ -->
+        <h2 id="sec-why-both" data-toc="3.2 为何单靠 G 或 D 都不行？"><span class="sec-num">3.2</span> 深度追问：为什么不能单靠生成器或单靠判别器？（对应 P18–P36）</h2>
+
+        <p class="deep-only">
+          课件 P19–P20 指出生成任务远比分类困难：① <strong>零样本创造力</strong>（输出空间近乎无限，测试时必须生成训练集里从未见过的全新样本）；② <strong>全局规划能力</strong>（画画和写诗一样——“这个婆娘不是人，九天玄女下凡尘”，每个局部组件必须服从全局连贯逻辑）。于是顺理成章引出两个灵魂拷问：
+        </p>
+
+        <h3>3.2.1 单靠 Generator 行不行？（Auto-Encoder / U-Net 与像素 MSE 的死穴，P22–P31）</h3>
+        <p>
+          我们当然可以训练一个 <span class="term" data-term="autoencoder">Auto-Encoder（自编码器）</span>（Encoder 把图压成低维 Code，Decoder 从 Code 还原原图；加入噪声输入即为降噪自编码器 DAE，加上跳跃连接即为图像分割名作 <strong>U-Net</strong>，P22–P26），用像素级重构误差（MSE）直接训练 Decoder 当生成器。但这样做有一个致命缺陷：
+        </p>
+
+        <div class="figure-card exam-highlight">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap03/slide30_pixel_vs_structure.png" alt="课件 P30 1像素错误vs6像素错误对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P30</span>
+            <strong>像素级损失（MSE）的根本盲区</strong>：上排两张图虽然只错了 <strong>1 个像素</strong>（多出一颗噪点或中间缺了一块空洞），MSE 极小，但人眼一眼觉得“<strong>不行</strong>”；下排两张图整体长胖错了 <strong>6 个像素</strong>，MSE 大 6 倍，人眼却觉得“<strong>其实可以</strong>”！因为生成器输出层每个神经元各管各的像素，彼此没有横向沟通（P31 漫画：“旁边的，我们要产生一样的颜色” / “谁管你！”），单靠逐像素误差抓不住组件之间的高层结构关系！
+          </div>
+        </div>
+
+        <h3>3.2.2 单靠 Discriminator 行不行？为什么必须合体成 GAN？（P32–P36）</h3>
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>角色</th>
+                <th>核心优势（Pros）</th>
+                <th>单干的致命缺陷（Cons）</th>
+                <th>合体成 GAN 后的双向救赎（P36 必背！）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Generator（生成器）</strong></td>
+                <td>哪怕网络很深，前向喂入噪声 $\mathbf{z}$ 就能<strong>极快生成</strong>高维样本</td>
+                <td>只会模仿表面像素，<strong>难以靠像素 MSE 学出组件间全局结构关系</strong></td>
+                <td><strong>对 $G$ 而言</strong>：依然逐像素生成，但由具备<strong>全局视野的判别器 $D$</strong> 充当高级结构损失函数指导自己！</td>
+              </tr>
+              <tr>
+                <td><strong>Discriminator（判别器）</strong></td>
+                <td>自顶向下全局打分（如用 CNN），<strong>轻松抓出整体结构矛盾</strong></td>
+                <td>① 无法靠穷举 $\arg\max_x D(x)$ 生成图像；② 没有逼真负样本时，<strong>$D$ 会偷懒对所有输入都输出 1</strong>！</td>
+                <td><strong>对 $D$ 而言</strong>：由生成器 $G$ 源源不断提供<strong>越来越逼真的高质量负样本</strong>，逼着 $D$ 磨练火眼金睛！</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: GAN 数学本质——JS 散度与极小极大博弈 (Slides P37-P54)
+             ================================================================ -->
+        <h2 id="sec-math" data-toc="3.3 GAN 数学推导与 NSGAN"><span class="sec-num">3.3</span> GAN 的数学本质：极小极大博弈、JS 散度与 NSGAN（对应 P37–P54）</h2>
+
+        <p class="deep-only">
+          从概率视角看，所有真实图像构成一个高维空间里的未知真实分布 $P_{\text{data}}(\mathbf{x})$，而生成器 $G$ 把正态噪声 $\mathbf{z}$ 映射成生成分布 $P_G(\mathbf{x})$。我们的终极目标是找一个最优生成器最小化两个分布的差异：
+          $$G^* = \arg\min_G \text{Div}(P_G, P_{\text{data}})$$
+          问题在于：对于深度神经网络 $G$，我们<strong>既写不出 $P_{\text{data}}(\mathbf{x})$ 也写不出 $P_G(\mathbf{x})$ 的解析公式</strong>，只能够从两者中<strong>采样</strong>！GAN 最天才的地方，就是<strong>用训练二分类判别器 $D$ 的最大目标值，直接估算出了两个未知分布之间的 <span class="term" data-term="js-divergence">JS 散度</span></strong>！
+        </p>
+
+        <!-- 核心必考数学推导卡片 -->
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：GAN <span class="term" data-term="minimax-game">极小极大博弈</span>与 JS 散度等价推导（课件 P43–P47 压轴大题！）</span>
+            <span class="tag-badge tag-exam">必考推导</span>
+          </div>
+          <div class="formula-plain">
+            <strong>三步推导路线图</strong>：① 写出真假二分类价值函数 $V(G,D)$；② 固定 $G$ 对标量 $D(x)$ 求导置零，解出最优判别器 $D^*(x) = \frac{P_{\text{data}}(x)}{P_{\text{data}}(x)+P_G(x)}$；③ 把 $D^*(x)$ 代回 $V(G,D)$ 凑出 $\frac{P_{\text{data}}+P_G}{2}$，立刻变出 <strong>$-2\log 2 + 2\,\text{JSD}(P_{\text{data}}\|P_G)$</strong>！
+          </div>
+          <div class="formula-math">
+            $$G^* = \arg\min_G \max_D V(G, D),\qquad V(G, D) = \mathbb{E}_{x\sim P_{\text{data}}}[\log D(x)] + \mathbb{E}_{x\sim P_G}[\log(1 - D(x))]$$
+            $$\text{第 1 步（求最优 }D^*\text{）：}\quad f(D) = a\log D + b\log(1-D) \implies \frac{df}{dD} = \frac{a}{D} - \frac{b}{1-D} = 0 \implies D^*(x) = \frac{a}{a+b} = \frac{P_{\text{data}}(x)}{P_{\text{data}}(x) + P_G(x)}$$
+            $$\text{第 2 步（代回 }V\text{ 凑 JS 散度）：}\quad \max_D V(G, D) = V(G, D^*) = \int_x \left[P_{\text{data}}\log\frac{P_{\text{data}}}{P_{\text{data}}+P_G} + P_G\log\frac{P_G}{P_{\text{data}}+P_G}\right]dx$$
+            $$= -2\log 2 + \text{KL}\!\left(P_{\text{data}}\,\Big\|\,\frac{P_{\text{data}}+P_G}{2}\right) + \text{KL}\!\left(P_G\,\Big\|\,\frac{P_{\text{data}}+P_G}{2}\right) = -2\log 2 + 2\,\text{JSD}(P_{\text{data}}\|P_G)$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>全局最优（纳什均衡）</strong>：当且仅当 $P_G = P_{\text{data}}$ 时，$\text{JSD} = 0$，$V(G, D^*) = -2\log 2 \approx -1.386$</div>
+            <div class="symbol-item"><strong>此时判别器输出</strong>：$D^*(x) = \frac{P_{\text{data}}}{2P_{\text{data}}} \equiv \mathbf{0.5}$（真假难辨，只能抛硬币！）</div>
+            <div class="symbol-item"><strong>训练实操提醒（P52）</strong>：更新 $G$ 时步子别迈太大（<code>Don't update G too much</code>），否则 $D_0^*$ 不再近似 $D_1^*$，导致 JS 散度反升！</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：具体数字验证最优判别器 $D^*(x)$ 与 $-2\log 2$ 凑项细节</summary>
+            <div class="worked-body">
+              <p><strong>1. 具体数字感受 $D^*(x)$：</strong>在图像空间某一点 $x$ 处，假设真实数据密度 $P_{\text{data}}(x) = 0.6$，生成器密度 $P_G(x) = 0.2$，则最优判别器应给出 $D^*(x) = \frac{0.6}{0.6+0.2} = \mathbf{0.75}$（偏向判定为真）；当生成器追平到 $P_G(x) = 0.6$ 时，$D^*(x) = \frac{0.6}{0.6+0.6} = \mathbf{0.5}$。</p>
+              <p><strong>2. $-2\log 2$ 是怎么凑出来的？</strong>（课件 P46 核心技巧）把每一项的分母同除以 2，同时在外面减掉多出来的 $\log 2$：
+              $$\log\frac{P_{\text{data}}}{P_{\text{data}}+P_G} = \log\!\left(\frac{1}{2}\cdot\frac{P_{\text{data}}}{(P_{\text{data}}+P_G)/2}\right) = -\log 2 + \log\frac{P_{\text{data}}}{(P_{\text{data}}+P_G)/2}$$
+              对 $P_{\text{data}}$ 积分（总概率为 1）提出一个 $-\log 2$，对 $P_G$ 积分再提出一个 $-\log 2$，合起来正好是 <strong>$-2\log 2$</strong>！</p>
+            </div>
+          </details>
+        </div>
+
+        <h3>3.3.1 工程实战必改：MMGAN 为什么开局慢如蜗牛？改用 NSGAN！（P54）</h3>
+        <p>
+          按原始极小极大公式（<strong>Minimax GAN, MMGAN</strong>），更新生成器 $G$ 时要最小化 $\mathbb{E}_{x\sim P_G}[\log(1 - D(x))]$（因为第一项不含 $G$）。但训练初期 $G$ 很菜、假图一眼假，$D(x) \approx 0$——看右图红线，<strong>$\log(1 - D(x))$ 在 $D(x) \approx 0$ 附近几乎是平的，梯度微弱，导致开局训练极慢（Slow at the beginning）</strong>！
+        </p>
+        <p>
+          因此实际工程代码清一色改用 <span class="term" data-term="nsgan">Non-Saturating GAN（NSGAN）</span>：最小化 $\mathbb{E}_{x\sim P_G}[-\log D(x)]$（等价于最大化 $\log D(G(z))$，写代码时直接把假图标签标成 1 算交叉熵）。看右图蓝线，在 $D(x) \approx 0$ 处斜率极其陡峭，训练开局就能给 $G$ 提供强有力的梯度！
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap03/slide54_mmgan_vs_nsgan.png" alt="课件 P54 MMGAN vs NSGAN 曲线对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P54</span>
+            <strong>MMGAN（红线）vs NSGAN（蓝线）梯度对比</strong>：在训练初期（横轴 $D(x)$ 靠近 0），红线 $\log(1-D)$ 坡度平缓（梯度饱和），而蓝线 $-\log D$ 坡度极陡，提供强大初始推力！
+          </div>
+        </div>
+
+        <!-- 互动实验 1：Min-Max 博弈 & MMGAN vs NSGAN -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：GAN 极小极大博弈（$D^*$ 与 JSD）&amp; MMGAN vs NSGAN 梯度实验室</div>
+            <span class="figure-badge badge-lab">双面板交互</span>
+          </div>
+          <div class="lab-desc">
+            左侧拖动生成分布 $P_G$ 的均值与方差，亲眼看最优判别器 $D^*(x)$ 如何从陡峭阶梯逐渐变成一条 $0.5$ 水平线（纳什均衡）；右侧拖动 $D(G(z))$ 观察开局阶段 NSGAN 梯度领先 MMGAN 多少倍！
+          </div>
+          <div id="lab-chap03-minmax"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: 训练崩溃的救星：LSGAN、WGAN 与 WGAN-GP (Slides P55-P68)
+             ================================================================ -->
+        <h2 id="sec-wgan" data-toc="3.4 LSGAN、WGAN 与 WGAN-GP"><span class="sec-num">3.4</span> 拯救训练崩溃：从 JS 散度失效到 LSGAN、WGAN 与 WGAN-GP（对应 P55–P68）</h2>
+
+        <h3>3.4.1 为什么原版 GAN 极难训练？JS 散度的致命硬伤（P56–P57）</h3>
+        <div class="callout callout-warn exam-highlight">
+          <div class="callout-title">🚨 期末高频必考：为什么 JS 散度不适合训练 GAN？（两大成因 + 致命后果） <span class="tag-badge tag-exam">高频考点</span></div>
+          <ul>
+            <li><strong>成因 1（数据的本质）</strong>：真实图像 $P_{\text{data}}$ 和生成图像 $P_G$ 都是高维像素空间里的<strong>低维流形（Low-dim manifold）</strong>（就像三维房间里的两根细铁丝），两者的重叠部分测度几乎为 <strong>0</strong>！</li>
+            <li><strong>成因 2（有限采样）</strong>：即便两个分布理论上有一点重叠，每次 mini-batch 只采样几十张图，强力神经网络判别器也能画一条曲折边界把真假样本 <strong>100% 完美分开</strong>。</li>
+            <li><strong>致命后果</strong>：只要 $P_G$ 和 $P_{\text{data}}$ 没有重叠，不管它们相距 100 米还是只差 1 厘米，<strong>JS 散度永远恒等于常数 $\log 2$（Equally bad）</strong>！常数求导为 <strong>0</strong>，生成器彻底失去前进方向（梯度消失）！</li>
+          </ul>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap03/slide56_js_no_overlap.png" alt="课件 P56 为什么 P_G 和 P_data 不重叠" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P56</span>
+              <strong>两分布不重叠的两大根源</strong>：上方红蓝细线示高维空间里的低维流形几乎无交集；下方椭圆示有限采样下判别器总能画出弯曲线把蓝点与橙点 100% 隔开。
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap03/slide58_lsgan.png" alt="课件 P58 LSGAN 原理" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P58</span>
+              <strong>解法一：<span class="term" data-term="lsgan">LSGAN（最小二乘 GAN）</span></strong>：把判别器输出层的 <strong>Sigmoid 二分类</strong>换成<strong>线性回归（Linear + MSE）</strong>（真图标 1、假图标 0）。左下角 Sigmoid 尾巴完全水平导致蓝点“卡死不动（<code>They don't move</code>）”；右下角改用斜线回归后，哪怕远离决策面的假样本依然受到稳定的向右推力！
+            </div>
+          </div>
+        </div>
+
+        <h3>3.4.2 终极理论突破：WGAN 与推土机距离（Earth Mover's Distance，P59–P68）</h3>
+        <p>
+          <span class="term" data-term="wasserstein-distance">Wasserstein 距离（推土机距离 / Earth Mover's Distance, EMD）</span> 把分布 $P$ 看作一堆土，分布 $Q$ 看作目标形状，衡量把土堆 $P$ 搬成 $Q$ 所需的<strong>最小平均搬运距离</strong>。它的绝妙之处在于：<strong>即使 $P_G$ 和 $P_{\text{data}}$ 毫无重叠，推土机距离依然精确且平滑地反映两者远近</strong>（距离 $d_0 \to d_{50} \to 0$，处处都有非零梯度！）。
+        </p>
+
+        <div class="figure-card exam-highlight">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap03/slide62_js_vs_emd.png" alt="课件 P62 JS散度 vs 推土机距离" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P62</span>
+            <strong>一眼看懂 WGAN 为何碾压原版 GAN</strong>：$P_{G_0}$ 离 $P_{\text{data}}$ 远（$d_0$），$P_{G_{50}}$ 离得近（$d_{50}$），但 JS 散度对两者全都冷冰冰地判 <strong>$\log 2$</strong>（没有丝毫进步反馈！）；而 Wasserstein 距离诚实地给出 $d_0 > d_{50} > 0$，给生成器指明了清晰平滑的下山斜坡！
+          </div>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 2：WGAN 目标函数与 1-Lipschitz 三大实现方案（课件 P63–P68）</span>
+            <span class="tag-badge tag-exam">压轴考点</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：WGAN 去掉了判别器的 $\log$ 和 Sigmoid，直接让判别器给真图打尽量高的分、假图打尽量低的分，靠拉大均值差来估算推土机距离；但为了防止判别器作弊把真图拉到 $+\infty$、假图压到 $-\infty$，必须限制判别器足够平滑——满足 <strong><span class="term" data-term="lipschitz-constraint">1-Lipschitz 连续</span></strong>（处处坡度 $\|\nabla_x D(x)\| \le 1$）！
+          </div>
+          <div class="formula-math">
+            $$V_{\text{WGAN}}(G, D) = \max_{D \in 1\text{-Lipschitz}} \Big\{\mathbb{E}_{x\sim P_{\text{data}}}[D(x)] - \mathbb{E}_{x\sim P_G}[D(x)]\Big\}$$
+            $$\text{WGAN-GP 实用目标：}\quad \max_D \Big\{\mathbb{E}_{x\sim P_{\text{data}}}[D(x)] - \mathbb{E}_{x\sim P_G}[D(x)] - \lambda\,\mathbb{E}_{\hat{x}\sim P_{\text{penalty}}}\big[(\|\nabla_{\hat{x}} D(\hat{x})\| - 1)^2\big]\Big\}$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>① Weight Clipping（原版 WGAN, P63）</strong>：每次更新后强行把权重截断在 $[-c, c]$。实现简单但粗暴，易引发梯度爆炸或容量退化。</div>
+            <div class="symbol-item"><strong>② <span class="term" data-term="wgan-gp">WGAN-GP</span>（梯度惩罚, P64–P66）</strong>：只在 $P_{\text{data}}$ 与 $P_G$ 样本连线上采样插值点 $\hat{x}$，惩罚梯度范数偏离 1（实验证明双边惩罚 $(\|\nabla D\|-1)^2$ 比单边 $\max(0,\|\nabla D\|-1)$ 收敛更快！）。</div>
+            <div class="symbol-item"><strong>③ <span class="term" data-term="spectral-norm">Spectral Normalization</span>（谱归一化, P67）</strong>：每层权重除以其最大奇异值，从结构上严格保证全空间梯度范数 $\le 1$。</div>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap03/slide65_wgan_gp.png" alt="课件 P65 WGAN-GP 梯度惩罚区域" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P65</span>
+            <strong>WGAN-GP 的巧思</strong>：在整个高维图像空间处处检查 $\|\nabla_x D(x)\| \le 1$ 根本算不过来；WGAN-GP 只在真实样本（红点）与生成样本（黄点）之间的<strong>随机连线区域 $P_{\text{penalty}}$</strong> 施加梯度惩罚——因为只有这片中间地带直接决定 $P_G$ 如何向 $P_{\text{data}}$ 移动！
+          </div>
+        </div>
+
+        <!-- 互动实验 2：JS 散度失效 vs WGAN 推土机距离 & Mode Collapse -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：JS 散度失效 vs Wasserstein 推土机距离 &amp; <span class="term" data-term="mode-collapse">模式崩塌</span>模拟器</div>
+            <span class="figure-badge badge-lab">双实验交互</span>
+          </div>
+          <div class="lab-desc">
+            在标签 1 拖动两分布距离 $d$ 越过 $1.0$（零重叠临界点），亲眼看红线 JS 散度躺平在 $\log 2$、梯度归零，而绿线 Wasserstein 距离始终提供恒定梯度 $1.0$；切到标签 2 一键对比理想 GAN、模式崩塌与传统 MSE 模糊！
+          </div>
+          <div id="lab-chap03-div"></div>
+        </div>
+
+        <!-- 原版 GAN vs LSGAN vs WGAN 对比总表 -->
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>模型</th>
+                <th>判别器末端激活</th>
+                <th>判别器 $D$ 优化目标（对应 P68）</th>
+                <th>生成器 $G$ 优化目标</th>
+                <th>核心特点与约束</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>原版 GAN (NSGAN)</strong></td>
+                <td>有 Sigmoid（输出 $0\sim 1$）</td>
+                <td>$\max \frac{1}{m}\sum[\log D(x^i) + \log(1-D(\tilde{x}^i))]$</td>
+                <td>$\max \frac{1}{m}\sum \log D(G(z^i))$</td>
+                <td>对应 JS 散度；无重叠时易梯度消失</td>
+              </tr>
+              <tr>
+                <td><strong>LSGAN</strong></td>
+                <td>无 Sigmoid（线性输出）</td>
+                <td>$\min \frac{1}{2}\mathbb{E}[(D(x)-1)^2] + \frac{1}{2}\mathbb{E}[D(\tilde{x})^2]$</td>
+                <td>$\min \frac{1}{2}\mathbb{E}[(D(G(z))-1)^2]$</td>
+                <td>二分类改最小二乘回归，消除 Sigmoid 饱和死区</td>
+              </tr>
+              <tr>
+                <td><strong>WGAN / WGAN-GP</strong></td>
+                <td><strong>无 Sigmoid</strong>（线性打分）</td>
+                <td>$\max \frac{1}{m}\sum[D(x^i) - D(\tilde{x}^i)]$</td>
+                <td>$\max \frac{1}{m}\sum D(G(z^i))$</td>
+                <td>对应 EMD 距离；<strong>必须施加 1-Lipschitz 约束</strong>（裁剪/GP/谱归一化）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: 条件生成与进阶架构 (Slides P69-P81)
+             ================================================================ -->
+        <h2 id="sec-cgan" data-toc="3.5 cGAN、Pix2Pix 与进阶架构"><span class="sec-num">3.5</span> 条件生成与进阶家族：cGAN、Pix2Pix、PatchGAN 与 VAE-GAN（对应 P69–P81）</h2>
+
+        <p class="deep-only">
+          普通 GAN 每次只能随机抽盲盒生成图像，没法指哪打哪。如果我们想输入一段文字（如 <code>c: train</code>）或者一张建筑线稿/色块图，让模型精准生成对应的逼真照片，该怎么做？为什么不能直接用普通监督学习？——课件 P70 和 P76 给出了犀利答案：<strong>同一句描述（或同一张草图）对应无数种同样合理的细节画法，传统监督回归最小化像素误差只能把所有正确答案求平均，结果变成一团糊（Blurry Image）！</strong>
+        </p>
+
+        <h3>3.5.1 <span class="term" data-term="conditional-gan">Conditional GAN（cGAN）</span> 的判别器设计陷阱（P71–P74）</h3>
+        <div class="figure-card exam-highlight">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap03/slide72_conditional_gan.png" alt="课件 P72 Conditional GAN 判别器设计" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P72</span>
+            <strong>🔥 必考设计陷阱</strong>：生成器输入条件 $c$ 和噪声 $z$ 生成 $x = G(c, z)$。如果判别器 $D$ 只看图像 $x$ 不看条件 $c$（P71），$G$ 就会钻空子生成一张很逼真但<strong>完全无视输入条件 $c$</strong> 的图！因此更好的判别器 $D(c, x)$ 必须同时吃进条件和图像，判断<strong>“图真不真 + 图文匹不匹配”</strong>，训练数据必须包含三类配对：<strong>① (真条件, 对应真图) → 1</strong>；<strong>② (真条件, 生成假图) → 0</strong>；<strong>③ (错条件如 cat, 火车真图) → 0</strong>！
+          </div>
+        </div>
+
+        <h3>3.5.2 Image-to-Image（Pix2Pix）、PatchGAN、StackGAN 与 VAE-GAN（P75–P81）</h3>
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap03/slide77_pix2pix_results.png" alt="课件 P77 Image-to-image 实验结果对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P77</span>
+            <strong>Pix2Pix 经典消融实验对比</strong>：给定最左蓝红建筑语义布局图 <code>input</code>——仅用像素接近损失（<code>close</code>）结果极度模糊；仅用 <code>GAN</code> 很清晰但擅自脑补篡改了窗户布局；把两者结合的 <strong><code>GAN + close</code></strong>（L1 重构保结构 + cGAN 保清晰）大获全胜！
+          </div>
+        </div>
+
+        <ul>
+          <li><strong><span class="term" data-term="patchgan">PatchGAN</span>（P78）</strong>：高分辨率图像里，让一个判别器一次判断整张大图容易只抓轮廓丢纹理。PatchGAN 改成用卷积判别器对图像上每一个局部 $N\times N$ 小块（Patch）独立打真假分再平均，专攻高频清晰纹理且参数更少！</li>
+          <li><strong>StackGAN（P79）</strong>：两阶段由粗到细（Coarse-to-Fine）文生图：Stage-I 先画 $64\times 64$ 轮廓和主色，Stage-II 再结合文字精修出 $256\times 256$ 高清细节。</li>
+          <li><strong><span class="term" data-term="vae-gan">VAE-GAN</span>（P80–P81）</strong>：将 VAE（Encoder + Decoder）与 GAN（Discriminator）合体——既克服 VAE 像素 MSE 模糊的毛病（改由判别器提供高层特征相似度损失），又保留编码潜空间能力；判别器需同时分辨<strong>真实图（real）、随机生成图（gen）和重构图（recon）</strong>三类图像！</li>
+        </ul>
+
+        <!-- ================================================================
+             SECTION 6: 互动自测题与高频简答题
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="3.6 互动自测与期末高频题"><span class="sec-num">3.6</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 在原始 GAN 的理论分析中，当生成器 $G$ 固定时，最大化 $V(G, D) = \mathbb{E}_{P_{\text{data}}}[\log D(x)] + \mathbb{E}_{P_G}[\log(1-D(x))]$ 所得到的最优判别器 $D^*(x)$ 为？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. $D^*(x) = \dfrac{P_G(x)}{P_{\text{data}}(x) + P_G(x)}$</button>
+              <button class="quiz-opt" data-val="B">B. $D^*(x) = \dfrac{P_{\text{data}}(x)}{P_G(x)}$</button>
+              <button class="quiz-opt" data-val="C">C. $D^*(x) = \dfrac{P_{\text{data}}(x)}{P_{\text{data}}(x) + P_G(x)}$</button>
+              <button class="quiz-opt" data-val="D">D. 无论 $P_G$ 与 $P_{\text{data}}$ 是否相等，永远恒等于 $1$</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P45！对 $f(D) = a\log D + b\log(1-D)$ 求导置零得 $D^* = \frac{a}{a+b} = \frac{P_{\text{data}}(x)}{P_{\text{data}}(x)+P_G(x)}$；当 $P_G = P_{\text{data}}$ 时 $D^*(x) \equiv 0.5$。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 实际工程代码训练标准 GAN 的生成器 $G$ 时，通常采用 Non-Saturating GAN（NSGAN，最小化 $-\log D(G(z))$）替代原始 MMGAN（最小化 $\log(1-D(G(z)))$），根本原因是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. NSGAN 不需要判别器就能独自训练生成器</button>
+              <button class="quiz-opt" data-val="B">B. 训练初期假样本质量很差（$D(G(z)) \approx 0$），此时 $\log(1-D)$ 坡度平坦梯度消失，而 $-\log D$ 坡度陡峭能提供强梯度</button>
+              <button class="quiz-opt" data-val="C">C. NSGAN 把 JS 散度直接替换成了 Wasserstein 距离</button>
+              <button class="quiz-opt" data-val="D">D. 原始 MMGAN 的计算复杂度是 $O(N^2)$ 而 NSGAN 是 $O(N)$</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P54！当 $D(G(z))\to 0$ 时，$\log(1-D)$ 导数趋近 $-1$（极缓），而 $-\log D$ 导数为 $-1/D \to -\infty$（极陡），彻底解决开局梯度微弱的问题！</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 当真实分布 $P_{\text{data}}$ 与生成分布 $P_G$ 在高维空间中完全没有重叠时，它们的 JS 散度与 Wasserstein 距离（推土机距离）分别表现出什么特性？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. JS 散度平滑递减至 0，Wasserstein 距离恒等于 $\log 2$</button>
+              <button class="quiz-opt" data-val="B">B. 两者都恒等于常数 $0$，均无法提供梯度</button>
+              <button class="quiz-opt" data-val="C">C. JS 散度趋于 $+\infty$，Wasserstein 距离恒等于 $1$</button>
+              <button class="quiz-opt" data-val="D">D. JS 散度恒等于常数 $\log 2$（梯度为 0），而 Wasserstein 距离依然平滑反映两分布间距并提供有效梯度</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P57 与 P62！不重叠时 JS 散度永远是 $\log 2$（Equally bad），导致梯度消失；而推土机距离 $W(P_G, P_{\text{data}}) = d$ 随距离平滑变化，处处有梯度。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 在 WGAN 的工程实现（课件 P63–P68）中，与原始 GAN 相比，以下哪项改动是<strong>正确</strong>的？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 去掉判别器最后一层的 Sigmoid 激活函数，去掉损失中的 $\log$，并对判别器施加 1-Lipschitz 约束（如权重裁剪或梯度惩罚 GP）</button>
+              <button class="quiz-opt" data-val="B">B. 在判别器输出端叠加两层 Sigmoid，并且禁止给判别器加任何约束</button>
+              <button class="quiz-opt" data-val="C">C. 用 Max Pooling 完全替代生成器中的所有卷积层</button>
+              <button class="quiz-opt" data-val="D">D. 每更新 1 次判别器，必须连续更新 100 次生成器</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P63–P68！WGAN 的核心改动三件套：<strong>No sigmoid</strong>、<strong>去掉 $\log$</strong>（直接算 $\mathbb{E}_{P_{\text{data}}}[D(x)] - \mathbb{E}_{P_G}[D(x)]$）、<strong>满足 1-Lipschitz 约束</strong>（Weight Clipping / WGAN-GP / Spectral Norm）。</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 在 Conditional GAN（文生图，课件 P71–P72）中，如果判别器 $D$ 只输入图像 $x$ 而不输入文本条件 $c$，训练结果往往会出现什么问题？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 判别器无法计算梯度导致程序报错</button>
+              <button class="quiz-opt" data-val="B">B. 生成器生成的图像会变得极其模糊</button>
+              <button class="quiz-opt" data-val="C">C. 生成器会学会生成逼真的图像，但完全无视输入的文本条件 $c$</button>
+              <button class="quiz-opt" data-val="D">D. 判别器只会把所有真实图像判为 0</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P71–P72！如果 $D$ 不看条件 $c$，只要 $G$ 随便画一张逼真的图（哪怕输入是“火车”它画了只“猫”）就能骗过 $D$！因此必须把 $(c, x)$ 一起喂给 $D$，并加入“真图+错条件”的 0 分负样本对。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 在 Image-to-Image（Pix2Pix）任务中，仅使用传统的像素级监督重构损失（如 L1/L2）容易导致生成图像模糊，因为模型倾向于输出多个同样合理的可能图像的像素平均值。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P70、P76–P77！最小化平方误差的最优预测是条件期望（均值），多模态答案一平均就模糊了；将 L1 重构与 cGAN（如 PatchGAN）结合才能又准又清晰。</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> WGAN-GP（梯度惩罚）必须在整个高维像素空间 $\mathbb{R}^{H\times W\times C}$ 的所有可能点上做全局积分惩罚，才能有效逼近 1-Lipschitz 约束。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>对应课件 P64–P65！在整个高维空间做约束根本不可行（intractable），WGAN-GP 的核心巧思就是<strong>只在真实样本与生成样本之间的随机连线插值区域 $P_{\text{penalty}}$ 上采样并施加梯度惩罚</strong>，因为这片过渡区直接决定了 $P_G$ 如何移向 $P_{\text{data}}$。</div>
+          </div>
+
+          <!-- Q8 数学推导 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末推导 8</span> 给定原版 GAN 目标函数 $V(G, D) = \mathbb{E}_{x\sim P_{\text{data}}}[\log D(x)] + \mathbb{E}_{x\sim P_G}[\log(1-D(x))]$，请一步步推导出固定 $G$ 时的最优判别器 $D^*(x)$，并证明 $\max_D V(G, D) = -2\log 2 + 2\,\text{JSD}(P_{\text{data}} \| P_G)$。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准推导采分步骤</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>写成积分形式</strong>：$V(G,D) = \int_x \bigl[P_{\text{data}}(x)\log D(x) + P_G(x)\log(1-D(x))\bigr]dx$。</li>
+                  <li><strong>逐点求导得 $D^*(x)$</strong>：对每个固定 $x$，令 $a=P_{\text{data}}(x),\ b=P_G(x)$，求 $f(D)=a\log D + b\log(1-D)$ 最大值。令 $\frac{df}{dD} = \frac{a}{D} - \frac{b}{1-D} = 0$，解得：
+                    $$D^*(x) = \frac{a}{a+b} = \frac{P_{\text{data}}(x)}{P_{\text{data}}(x) + P_G(x)}$$
+                  </li>
+                  <li><strong>代回并配凑均值分布 $M = \frac{P_{\text{data}}+P_G}{2}$</strong>：
+                    $$V(G, D^*) = \int_x P_{\text{data}}\log\frac{P_{\text{data}}}{P_{\text{data}}+P_G}dx + \int_x P_G\log\frac{P_G}{P_{\text{data}}+P_G}dx$$
+                    分子分母同除 2 并各提出一个 $-\log 2$：
+                    $$V(G, D^*) = -2\log 2 + \int_x P_{\text{data}}\log\frac{P_{\text{data}}}{M}dx + \int_x P_G\log\frac{P_G}{M}dx = -2\log 2 + \text{KL}(P_{\text{data}}\|M) + \text{KL}(P_G\|M)$$
+                    由 JS 散度定义 $\text{JSD}(P\|Q) = \frac{1}{2}\text{KL}(P\|M) + \frac{1}{2}\text{KL}(Q\|M)$，即证 $\max_D V(G,D) = -2\log 2 + 2\,\text{JSD}(P_{\text{data}}\|P_G)$！
+                  </li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 为什么说原版 GAN 中的 JS 散度不适合实际训练？请对比 LSGAN 与 WGAN（含 WGAN-GP）分别是如何解决这一顽疾的。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>JS 散度失效的根源</strong>：真实分布 $P_{\text{data}}$ 与生成分布 $P_G$ 都是高维像素空间中的低维流形，且训练时只有有限 mini-batch 采样，因此两者几乎没有重叠。一旦无重叠，二分类判别器可达到 100% 准确率，JS 散度恒等于常数 $\log 2$，无论分布相距远近梯度都为 0，生成器停止学习。</li>
+                  <li><strong>LSGAN 的思路</strong>：把判别器末端的 Sigmoid 交叉熵分类改为<strong>线性输出 + 最小二乘（MSE）回归</strong>，消除 Sigmoid 两端平坦饱和区，对远离真实样本的假样本持续施加线性推力。</li>
+                  <li><strong>WGAN / WGAN-GP 的思路</strong>：改用 <strong>Wasserstein 距离（推土机距离 EMD）</strong>，即便两分布零重叠依然平滑反映搬运距离并处处有梯度；实现上判别器去掉 Sigmoid 与 $\log$，并通过 <strong>Weight Clipping、WGAN-GP（真假连线插值梯度惩罚）或谱归一化</strong> 强制满足 1-Lipschitz 连续约束。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 10</span> 请从「生成器」与「判别器」两个视角说明：为什么单独训练 Auto-Encoder 生成器或单独训练判别器都存在缺陷，而 GAN 能够实现优势互补？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>单靠生成器的缺陷</strong>：传统自编码器/监督回归用逐像素重构误差（MSE）训练，输出层各像素神经元缺乏全局协调，无法区分“1 像素破坏结构”和“6 像素整体微移”，且面对多模态答案时倾向输出模糊平均值。</li>
+                  <li><strong>单靠判别器的缺陷</strong>：判别器虽然擅长自顶向下评估全局结构一致性，但① 很难通过在高维空间穷举 $\arg\max_x D(x)$ 来直接生成图像；② 若缺乏足够逼真的负样本，判别器只会偷懒对所有样本输出 1。</li>
+                  <li><strong>GAN 的双向互补</strong>：对判别器而言，生成器高效自动产出难度逐步升级的<strong>高质量负样本</strong>；对生成器而言，判别器为其提供了具备<strong>全局结构视野的可微损失函数</strong>，双方在对抗中共同进化。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap02.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 2 CNN 卷积神经网络</a>
+          <a href="chap04.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;background:var(--primary);color:#fff;border-color:var(--primary);">下一章：Chap 4 RNN 与 LSTM 循环网络 →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap01-03-widgets.js"></script>
+</body>
+</html>

@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 11 无监督学习（降维与 VAE） · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap11" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第十一章 · 少标签范式开篇 · 对应原课件 44 页</div>
+          <h1 class="chapter-title">Chap 11：无监督学习（非线性降维、VAE 与 VQ-VAE）</h1>
+          <p class="chapter-subtitle">
+            没有任何人工标签，机器如何自己看穿数据的内在规律？本章沿着「化繁为简（降维）」与「无中生有（生成）」两条主线，从 LLE、Laplacian Eigenmaps 展开弯曲流形，到 t-SNE 重尾分布与 UMAP 交叉熵破解拥挤坍缩，再一路讲透 Auto-Encoder、VAE 重参数化与 ELBO 推导，最后用 VQ-VAE 离散码本与直通估计器（STE）彻底终结生成模糊。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 32 分钟 · 速通约 8 分钟</span>
+            <span class="meta-chip">🧪 内置 3 个交互实验 + 9 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末高频核心章（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇背景铺垫与类比故事，仅保留<strong>必背定义、核心公式、原图要点、对比表、易错陷阱与自测题</strong>。如需白话精读，随时切回「📖 精读模式」。
+        </div>
+
+        <!-- 全章 5 分钟核心骨架 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 两大分支与流形</h4>
+              <p>无监督分<strong>降维（化繁为简）</strong>与<strong>生成（无中生有）</strong>；高维数据常嵌在低维弯曲流形上，局部近似欧氏，全局须展开。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. LLE vs 拉普拉斯</h4>
+              <p><strong>LLE</strong> 先求近邻重建权重 $w_{i,j}$，再固定权重求低维 $z_i$；<strong>Laplacian Eigenmaps</strong> 最小化 $\mathbf{z}^T L\mathbf{z}$（$L=D-W$），须加约束防全零解。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. t-SNE 重尾破拥挤</h4>
+              <p>高维高斯 $P$，低维<strong>重尾 t 分布 $Q$</strong>，最小化 $\text{KL}(P\|Q)$；长尾强力推开异类簇，但<strong>无法推广到新样本</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. UMAP 三大升级</h4>
+              <p>去全局归一化、引局部距离 $\rho_i$、用<strong>交叉熵 CE</strong>（含排斥项）替 KL；比 t-SNE 更快、全局更优、支持任意维度。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. VAE 两大核心</h4>
+              <p>用<strong>重参数化 $c_i = e^{\sigma_i}e_i + m_i$</strong> 打通梯度；最大化 <strong>ELBO</strong> = 重建精度 − KL 散度，把隐空间捏成连续的 $\mathcal{N}(0,I)$。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. VQ-VAE 治模糊</h4>
+              <p>连续隐空间重叠求平均导致模糊；引入<strong>离散 Codebook 硬分配</strong>，并用 <strong>STE（$z + \text{sg}[z_q - z]$）</strong>绕过不可微的 $\arg\min$。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: 无监督全景与流形直觉 (Slides P1-P7)
+             ================================================================ -->
+        <h2 id="sec-manifold" data-toc="11.1 无监督全景与流形直觉"><span class="sec-num">11.1</span> 无监督学习全景：从“化繁为简”到流形学习（对应 P1–P7）</h2>
+
+        <div class="deep-only">
+          <p>
+            在之前的章节里，我们大多依赖人工标注好的成对数据 $(x, \hat{y})$ 进行有监督训练。但在真实世界中，海量图片、语音、用户日志几乎全都是<strong>没有标签</strong>的。无监督学习（Unsupervised Learning）的核心任务只有两大类：
+          </p>
+          <ul>
+            <li><strong><span class="term" data-term="dimension-reduction">Dimension Reduction（降维 / 化繁为简）</span></strong>：输入高维复杂数据 $x$，学一个函数压成低维紧凑向量 $z$，只保留真正起作用的本质变量。</li>
+            <li><strong>Generation（生成 / 无中生有）</strong>：反过来，输入一串随机噪声，学一个函数生成逼真的新数据（如 GAN、VAE、Diffusion）。</li>
+          </ul>
+          <div class="callout callout-intuition">
+            <div class="callout-title">💡 大白话类比：784 维的“数字 3”其实只有 1 维自由度！</div>
+            <p>
+              在 MNIST 手写数字数据集中，每张图是 $28\times 28 = 784$ 维的向量。如果你在这 784 维空间里闭着眼随机挑一个点，99.9999% 都是毫无意义的电视雪花噪点。课件 P5 给了一个极妙的例子：把一个“3”分别旋转 $-20^\circ, -10^\circ, 0^\circ, +10^\circ, +20^\circ$，虽然表面上是 5 个 784 维向量，但决定它们变化的本质维度其实只有<strong>1 维（旋转角度）</strong>！
+            </p>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap11/slide04_swiss_roll.png" alt="课件 P4 瑞士卷降维示意图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P4</span>
+            <strong>瑞士卷（Swiss Roll）的启示</strong>：左图数据点嵌在三维空间里（Looks like 3-D），但如果把这张卷起来的彩色地毯摊平，它本质上就是一个二维平面（Actually, 2-D）！降维就是找出这张隐藏的低维坐标纸。
+          </div>
+        </div>
+
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 前置补课：什么是“流形（Manifold）”？为什么 PCA 线性降维会翻车？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+          <p>
+            <strong>流形</strong>指高维空间中弯曲的低维光滑曲面——就像我们脚下的<strong>地球</strong>，整体是三维球面（大尺度三角形内角和甚至可以超过 $180^\circ$），但你在小区操场这么小的局部范围内看，它几乎完全是一块平坦的二维欧氏平面！<br>
+            如果强行用线性方法（如 PCA）从侧面一巴掌把 S 型曲面拍扁到二维，上下两层原本隔得很远的颜色（红点和蓝点）会被直接拍糊重叠在一起；而<span class="term" data-term="manifold-learning">流形学习（Manifold Learning）</span>坚持“<strong>只相信极近邻的欧氏距离，远距离必须顺着曲面走</strong>”，从而优雅地把 S 型曲面完整摊平！
+          </p>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap11/slide07_manifold_s_curve.png" alt="课件 P7 流形学习 S 型曲面展开对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P7</span>
+            <strong>线性拍扁 vs 流形展开</strong>：左图 3D S-曲线中，黑点到对岸红点的直线欧氏距离很近，但沿曲面要绕远路；中图粗暴线性投影导致各色点混杂一团；右图通过流形学习沿局部邻域展开后，颜色呈有序渐变，极适合后续聚类或有监督学习。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: LLE 与 Laplacian Eigenmaps (Slides P8-P13)
+             ================================================================ -->
+        <h2 id="sec-lle-laplacian" data-toc="11.2 LLE 与拉普拉斯特征映射"><span class="sec-num">11.2</span> 经典非线性降维：LLE 与 Laplacian Eigenmaps（对应 P8–P13）</h2>
+
+        <h3>11.2.1 局部线性嵌入（LLE：Think Globally, Fit Locally，对应 P8–P10）</h3>
+        <p>
+          <span class="term" data-term="lle">Locally Linear Embedding（LLE）</span> 的哲学极其优雅：既然弯曲流形在极小局部接近平面，那么<strong>每个点 $x^i$ 都可以用它周围 $K$ 个近邻点 $x^j$ 的线性组合来近似拼出来</strong>。把地毯摊平的过程中，只要每个点和它邻居的“拼法（权重 $w_{i,j}$）”保持不变，整张弯曲的流形就会自动平顺展开！
+        </p>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：LLE 两步优化目标（对应课件 P8–P9）</span>
+            <span class="tag-badge tag-exam">必考原理</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：第一步在高维空间算出每个点由邻居按多少比例拼出来（求权重 $w_{i,j}$）；第二步<strong>死死锁住 $w_{i,j}$ 不变</strong>，反推每个点在低维空间的新坐标 $z^i$，让同样的拼法依然误差最小！
+          </div>
+          <div class="formula-math">
+            $$\text{Step 1（高维求邻域权重 }w_{i,j}\text{）：}\quad \min_{w}\ \sum_{i} \left\| x^i - \sum_{j \in \mathcal{N}_K(i)} w_{i,j}\, x^j \right\|_2^2$$
+            $$\text{Step 2（固定 }w_{i,j}\text{ 求低维坐标 }z^i\text{）：}\quad \min_{z}\ \sum_{i} \left\| z^i - \sum_{j \in \mathcal{N}_K(i)} w_{i,j}\, z^j \right\|_2^2$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$\mathcal{N}_K(i)$</strong>：样本 $x^i$ 的 $K$ 个最近邻集合（其余 $w_{i,j}=0$）</div>
+            <div class="symbol-item"><strong>$w_{i,j}$</strong>：刻画 $x^i$ 与邻居 $x^j$ 的局部几何关系（通常约束 $\sum_j w_{i,j}=1$）</div>
+            <div class="symbol-item"><strong>无显式映射函数</strong>：LLE 直接求解每个点的 $z^i$，而非神经网络权重</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：3 个点的极小手算演练（秒懂 LLE 为何能“保几何关系”）</summary>
+            <div class="worked-body">
+              <p>假设弯曲铁丝上局部连续的 3 个点在高维近似共线：$x^1=(0,0,0),\ x^2=(1,1,0),\ x^3=(2,2,0)$，且 $x^2$ 正好位于 $x^1$ 和 $x^3$ 的正中点。</p>
+              <ol>
+                <li><strong>Step 1（高维拟合权重）</strong>：用邻居 $x^1, x^3$ 重建 $x^2$，显然 $w_{2,1}=0.5,\ w_{2,3}=0.5$ 时，$0.5 x^1 + 0.5 x^3 = (1,1,0) = x^2$，重建误差为 0！</li>
+                <li><strong>Step 2（低维保权重）</strong>：降到 1 维直线时，固定 $w_{2,1}=w_{2,3}=0.5$，最小化 $\|z^2 - (0.5 z^1 + 0.5 z^3)\|^2$，必然迫使 $z^2 = \frac{z^1 + z^3}{2}$——也就是说，<strong>高维的中点摊平后依然稳稳落在正中间</strong>！</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap11/slide10_lle_k_effect.png" alt="课件 P10 LLE 超参数 K 敏感性实验" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P10</span>
+            <strong>LLE 的核心超参数陷阱——近邻数 $K$ 的选择</strong>：观察上图：$K=5$ 太小，局部邻域断连导致流形撕裂成尖角；$K=10\sim 20$ 恰到好处，彩带平顺展开；$K=40, 60$ 太大，邻居跨过了弯曲层间（把对面层的点当邻居），流形重新坍缩混杂！
+          </div>
+        </div>
+
+        <h3>11.2.2 拉普拉斯特征映射（Laplacian Eigenmaps，对应 P11–P13）</h3>
+        <p>
+          <span class="term" data-term="laplacian-eigenmaps">Laplacian Eigenmaps</span> 采用<strong>基于图（Graph-based）</strong>的视角：先把所有数据点连成一个相似度加权图（近邻连边，边权 $w_{i,j}$ 为相似度，非近邻 $w_{i,j}=0$），用图上的路径距离近似流形测地距离。核心目标非常朴素：<strong>高密度区里连边权重大的点 $x^i, x^j$，降维后坐标 $z^i, z^j$ 也要靠得极近！</strong>
+        </p>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 2：图平滑目标与图拉普拉斯矩阵（对应课件 P12）</span>
+            <span class="tag-badge tag-exam">高频跨章考点</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：边权 $w_{i,j}$ 越粗的两个点，如果在低维离得远（$\|z^i-z^j\|^2$ 大）就会被狠狠罚款！写成矩阵二次型恰好就是 $\mathbf{z}^T L \mathbf{z}$，其中 $L=D-W$ 就是大名鼎鼎的 <span class="term" data-term="graph-laplacian">Graph Laplacian</span>（它还会在 Chap 13 半监督图正则化中再次登场！）。
+          </div>
+          <div class="formula-math">
+            $$S = \frac{1}{2}\sum_{i,j} w_{i,j}\|z^i - z^j\|_2^2 = \mathbf{z}^T L \mathbf{z}, \qquad L = D - W$$
+            $$w_{i,j} = \begin{cases} \text{similarity}(x^i, x^j), & \text{if connected} \\ 0, & \text{otherwise} \end{cases}$$
+          </div>
+          <div class="callout callout-warn" style="margin:12px 0 0;">
+            <div class="callout-title">⚠️ 课件 P12 灵魂拷问：直接最小化 $S$ 会出什么 Bug？</div>
+            <p style="font-size:0.88rem;">
+              如果不加约束，把所有点全部坍缩到原点 <strong>$z^1 = z^2 = \dots = z^N = \mathbf{0}$</strong>，就能让 $S=0$ 轻松作弊！因此必须施加非退化约束：若目标维度为 $M$，要求 <strong>$\text{Span}\{z^1, z^2, \dots, z^N\} = \mathbb{R}^M$</strong>（实际求解中取图拉普拉斯矩阵 $L$ 去掉最小全零特征值 $\lambda_0=0$ 后的前 $M$ 个最小非零特征向量，即低频平滑分量！）。
+            </p>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap11/slide13_laplacian_freq.png" alt="课件 P13 拉普拉斯特征向量的低频到高频含义" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P13</span>
+            <strong>图拉普拉斯特征值的物理含义</strong>：特征值 $\lambda=0$ 对应全常数的直流分量（DC component，所有点重叠，必须丢弃）；$\lambda=1, 3, 4$ 依次从<strong>低频（相邻节点取值平滑过渡）</strong>变为<strong>高频（相邻节点剧烈震荡）</strong>。选取最小非零特征值对应的特征向量，正是把弯曲图沿测地线最平滑地摊开！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: t-SNE 与 UMAP (Slides P14-P24)
+             ================================================================ -->
+        <h2 id="sec-tsne-umap" data-toc="11.3 t-SNE 与 UMAP"><span class="sec-num">11.3</span> 更好的表征与可视化：t-SNE 与 UMAP（对应 P14–P24）</h2>
+
+        <p>
+          LLE 和 Laplacian Eigenmaps 虽然能展开瑞士卷，但在真实复杂数据集（如 MNIST、COIL-20）上会暴露一个致命毛病（课件 P15）：<strong>它们只顾着把“相似样本拉近”，却没有明确把“不相似样本推开”！</strong>结果不同类别的点经常坍缩挤成一团（Collapse）。为此，Maaten 与 Hinton 提出了可视化神器——<span class="term" data-term="tsne">t-SNE</span>。
+        </p>
+
+        <h3>11.3.1 t-SNE 三步法与破解“拥挤问题”的秘密（对应 P16–P19）</h3>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 3：t-SNE 概率建模、重尾核与 KL 散度（对应课件 P17–P18）</span>
+            <span class="tag-badge tag-exam">必考大题</span>
+          </div>
+          <div class="formula-plain">
+            <strong>三步直觉（课件 P16）</strong>：① 在高维空间用高斯核构建相对位置概率分布 $P$；② 在低维空间用<strong>重尾 t 分布</strong>构建概率分布 $Q$；③ 调整低维坐标 $z$ 最小化两者之间的 <span class="term" data-term="kl-divergence">KL 散度</span>！
+          </div>
+          <div class="formula-math">
+            $$P(x^j \mid x^i) = \frac{S(x^i, x^j)}{\sum_{k \neq i} S(x^i, x^k)}, \qquad Q(z^j \mid z^i) = \frac{S'(z^i, z^j)}{\sum_{k \neq i} S'(z^i, z^k)}$$
+            $$L = \sum_i \text{KL}\!\big(P(*\mid x^i) \,\|\, Q(*\mid z^i)\big) = \sum_i \sum_j P(x^j \mid x^i)\log\frac{P(x^j \mid x^i)}{Q(z^j \mid z^i)}$$
+            $$\text{高维核：}S(x^i, x^j) = \exp\!\left(-\|x^i - x^j\|_2^2\right), \qquad \text{低维 t-SNE 核：}S'(z^i, z^j) = \frac{1}{1 + \|z^i - z^j\|_2^2}$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>为何抛弃 SNE 的高斯核？</strong>SNE 低维仍用 $\exp(-\|z^i-z^j\|^2)$，会触发 <span class="term" data-term="crowding-problem">拥挤问题</span></div>
+            <div class="symbol-item"><strong>t 分布的重尾魔力</strong>：自由度为 1 的学生 t 分布尾部衰减极慢，迫使高维中等距离的点在低维被大幅推开</div>
+            <div class="symbol-item"><strong>课件简写提示</strong>：P18 为便于演示省略了高斯方差 $\sigma_i$ 与平方，理解“指数衰减 vs 倒数重尾”的本质差异即可</div>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap11/slide18_tsne_similarity_curve.png" alt="课件 P18 t-SNE 高斯曲线 vs t分布重尾曲线" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P18</span>
+            <strong>一眼看穿 t-SNE 为什么赢过 SNE</strong>：橙线是高维高斯相似度，蓝线是低维 t 分布相似度。为了在低维维持与高维<strong>相同的纵坐标相似度</strong>：距离近时（上方短黑线）蓝点只比橙点远一丁点；距离稍远时（下方长黑线）蓝点被猛推到很远处——同类紧贴、异类剧烈分离！
+          </div>
+        </div>
+
+        <!-- 互动实验 1 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：t-SNE 拥挤问题与重尾分布推力实验室</div>
+            <span class="figure-badge badge-lab">可拖动滑块</span>
+          </div>
+          <div class="lab-desc">
+            拖动高维距离滑块 $\|x^i - x^j\|_2$，观察为匹配相同的目标相似度，t-SNE（蓝点）比 SNE（橙点）在低维画布上多推开了多少倍距离！
+          </div>
+          <div id="lab-tsne-tail"></div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap11/slide19_tsne_mnist_coil.png" alt="课件 P19 t-SNE 在 MNIST 和 COIL-20 上的可视化效果" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P19</span>
+            <strong>t-SNE 实战震撼对比</strong>：相比课件 P15 中 LLE 把 MNIST 10 类数字和 COIL-20 物体搅成一团乱麻，t-SNE 在无标签条件下把 10 个数字分成了界限分明的独立孤岛，把 COIL-20 旋转物体还原成一个个优雅的闭环！
+          </div>
+        </div>
+
+        <h3>11.3.2 UMAP：比 t-SNE 更快、更全能的新一代降维（对应 P21–P24）</h3>
+        <p>
+          <span class="term" data-term="umap">UMAP</span> 继承了 t-SNE“高/低维分布对齐”的思路，但在算法和目标函数上做出了<strong>三大精准手术</strong>（对应课件 P21–P24）：
+        </p>
+        <ol>
+          <li><strong>三大工程优势（P21 必背）</strong>：① 数据聚拢效果更好，同时兼顾局部与全局结构；② 运算效率远高于 t-SNE（只算 $K$ 近邻且不做全局分母求和），适合大规模数据；③ <strong>支持降到任意维度</strong>（不再局限于 2D/3D 可视化）。</li>
+          <li><strong>高维相似度改写（P23）</strong>：去掉了 t-SNE 昂贵的全局归一化分母 $\sum_k S(x^i,x^k)$，并引入每个点到其最近邻的距离 $\rho_i$ 保证局部连通性：$P(x^j|x^i) = \exp(-\|x^i-x^j\|_2 + \rho_i)$（课件简写）。</li>
+          <li><strong>低维核与损失函数升级（P22, P24）</strong>：低维采用带可调形状参数 $(a,b)$ 的广义曲线 $S'(z^i,z^j)=\frac{1}{1+a\|z^i-z^j\|_2^{2b}}$；最关键的是用<strong>交叉熵（CE）替代 KL 散度</strong>：
+            $$L_{\text{UMAP}} = \sum_i \sum_j \left[ \underbrace{P(x^j|x^i)\log\frac{P(x^j|x^i)}{Q(z^j|z^i)}}_{\text{引力项：高维近点拉近（同 t-SNE）}} + \underbrace{\big(1-P(x^j|x^i)\big)\log\frac{1-P(x^j|x^i)}{1-Q(z^j|z^i)}}_{\text{排斥项：高维远点强力推开！}} \right]$$
+          </li>
+        </ol>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap11/slide24_tsne_vs_umap_loss.png" alt="课件 P24 t-SNE KL 损失面与 UMAP CE 损失面对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P24</span>
+            <strong>KL（单侧悬崖）vs 交叉熵 CE（双侧山谷）</strong>：左图 t-SNE 的 KL 仅在“高维近但低维远”时陡峭惩罚（右上红峰），对“高维远但低维近”几乎无感（左下平坦）；右图 UMAP 的 CE 两侧均有陡峭梯度，既拉近同类又强推异类！<strong>但注意红字共同局限：t-SNE 与 UMAP 都是非参数映射，只能学已有数据分布，无法直接推广到新来的测试样本！</strong>
+          </div>
+        </div>
+
+        <!-- 降维算法期末对比总表 -->
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>非线性降维方法</th>
+                <th>核心机制 / 损失函数</th>
+                <th>优势</th>
+                <th>核心缺陷 / 考题陷阱</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>LLE</strong></td>
+                <td>高维求 $K$ 近邻线性重建权 $w_{i,j}$，低维保权</td>
+                <td>局部流形展开直观、闭式特征求解</td>
+                <td>对 $K$ 极度敏感；异类可能坍缩重叠</td>
+              </tr>
+              <tr>
+                <td><strong>Laplacian Eigenmaps</strong></td>
+                <td>构图最小化 $\mathbf{z}^T L\mathbf{z}$ ($L=D-W$)</td>
+                <td>利用图拉普拉斯低频平滑展开</td>
+                <td>必须加 $\text{Span}=\mathbb{R}^M$ 防全零解；异类易混叠</td>
+              </tr>
+              <tr>
+                <td><strong>t-SNE</strong></td>
+                <td>高维高斯 + 低维重尾 t 分布 + $\text{KL}(P\|Q)$</td>
+                <td>2D 可视化王者，重尾彻底打破拥挤</td>
+                <td>计算慢、主要限 2D/3D、<strong>不能泛化到新样本</strong></td>
+              </tr>
+              <tr>
+                <td><strong>UMAP</strong></td>
+                <td>去分母 + $\rho_i$ + 广义 t 核 + <strong>交叉熵 CE</strong></td>
+                <td>更快、全局拓扑更佳、支持任意维度</td>
+                <td>本质仍偏向已有数据分布，参数化扩展弱于神经网络</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: Auto-Encoder 与 VAE (Slides P25-P39)
+             ================================================================ -->
+        <h2 id="sec-vae" data-toc="11.4 Auto-Encoder 与 VAE"><span class="sec-num">11.4</span> 从 Auto-Encoder 到 VAE：连续隐空间与 ELBO 推导（对应 P25–P39）</h2>
+
+        <p>
+          为了能把降维映射<strong>推广到从未见过的新样本</strong>，同时打开“无中生有（生成）”的大门，神经网络派登场了！最基础的结构是 <span class="term" data-term="autoencoder">Auto-Encoder（自编码器）</span>：由 <code>Encoder</code> 把输入压成低维 <span class="term" data-term="latent-space">Latent Code（隐码）</span>，再由 <code>Decoder</code> 尽量把原图重建回来。
+        </p>
+
+        <div class="deep-only">
+          <div class="callout callout-intuition">
+            <div class="callout-title">🎙️ 课件 P27–P28 酷炫应用：特征解耦（Feature Disentanglement）与语音变声</div>
+            <p>
+              高阶自编码器不只满足于“重建像”，更追求<strong><span class="term" data-term="feature-disentanglement">特征解耦</span></strong>：把一段语音的隐向量拆成上下两截——前半截只记录<strong>“说了什么内容（How are you?）”</strong>，后半截只记录<strong>“谁的音色（女生/男生）”</strong>。推理时把女生的内容向量拼上男生的音色向量喂进 Decoder，立刻实现<strong>让男生用自己的声音说出女生的话（Voice Conversion）</strong>！
+            </p>
+          </div>
+        </div>
+
+        <h3>11.4.1 为什么普通 AE 不能随便当生成器？VAE 如何用噪声+KL 破局？（对应 P29–P32）</h3>
+        <p>
+          普通 AE 的致命短板在于：<strong>它的隐空间是不连续、充满“黑洞”的</strong>（课件 P29）。假设训练集中只有“满月”和“弯月”，AE 只会把它俩死记硬背成两个孤零零的点；如果你在两点正中间随便采样一个向量喂给 Decoder，模型根本没见过这个区域，只能吐出一张不知所云的乱码！
+        </p>
+        <p>
+          <span class="term" data-term="vae">Variational Auto-Encoder（VAE，变分自编码器）</span> 给出了天才解法：<strong>不再把输入编码成一个“死点”，而是编码成一个“带噪的概率分布（均值 $m$ 与方差 $\sigma$）”</strong>——逼着解码器学会“即使编码周围加了随机抖动噪声，也必须还原出像模像样的图”，再用 KL 散度把所有样本的分布统一拉向标准正态 $\mathcal{N}(0,I)$，让各个样本的覆盖云团无缝重叠！
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap11/slide30_ae_vs_vae.png" alt="课件 P30 Auto-encoder 与 VAE 结构及损失公式对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P30</span>
+            <strong>Auto-Encoder vs VAE 终极对比图</strong>：AE 编码器只输出一个确定向量 <code>code</code>；VAE 编码器同时输出均值向量 $\mathbf{m}$ 和对数尺度 $\boldsymbol{\sigma}$，通过<strong>重参数化技巧</strong> $c_i = \exp(\sigma_i)\times e_i + m_i$（其中 $e_i \sim \mathcal{N}(0,1)$）生成带噪隐码 $\mathbf{c}$，并联合最小化「重建误差」与「KL 正则项」。
+          </div>
+        </div>
+
+        <!-- 自绘高清矢量图：AE vs VAE vs VQ-VAE 隐空间拓扑对比 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 220" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <!-- Panel 1: AE -->
+              <rect x="12" y="14" width="252" height="192" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="138" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#d97706">① Auto-Encoder：离散孤岛</text>
+              <circle cx="72" cy="110" r="14" fill="#fbbf24" stroke="#d97706" stroke-width="2"/>
+              <text x="72" y="114" text-anchor="middle" font-size="10" font-weight="700" fill="#78350f">猫</text>
+              <circle cx="204" cy="110" r="14" fill="#38bdf8" stroke="#0284c7" stroke-width="2"/>
+              <text x="204" y="114" text-anchor="middle" font-size="10" font-weight="700" fill="#0c4a6e">狗</text>
+              <text x="138" y="114" text-anchor="middle" font-size="16" font-weight="800" fill="#e11d48">? 黑洞</text>
+              <line x1="90" y1="110" x2="186" y2="110" stroke="#e11d48" stroke-dasharray="4,3" stroke-width="1.5"/>
+              <text x="138" y="168" text-anchor="middle" font-size="11" fill="var(--text-secondary)">点与点之间无约束</text>
+              <text x="138" y="186" text-anchor="middle" font-size="11" fill="#e11d48">随机采样易解码出乱码</text>
+
+              <!-- Panel 2: VAE -->
+              <rect x="284" y="14" width="252" height="192" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="410" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#2563eb">② VAE：连续重叠正态云</text>
+              <circle cx="410" cy="110" r="56" fill="#2563eb" fill-opacity="0.08" stroke="#2563eb" stroke-dasharray="5,3"/>
+              <circle cx="384" cy="110" r="32" fill="#fbbf24" fill-opacity="0.32" stroke="#d97706" stroke-width="1.5"/>
+              <circle cx="436" cy="110" r="32" fill="#38bdf8" fill-opacity="0.32" stroke="#0284c7" stroke-width="1.5"/>
+              <text x="372" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">猫云</text>
+              <text x="448" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">狗云</text>
+              <text x="410" y="168" text-anchor="middle" font-size="11" fill="var(--text-secondary)">全员对齐 N(0, I)，任意取点有意义</text>
+              <text x="410" y="186" text-anchor="middle" font-size="11" fill="#d97706">缺点：重叠区被迫求平均 → 图像模糊</text>
+
+              <!-- Panel 3: VQ-VAE -->
+              <rect x="556" y="14" width="252" height="192" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="682" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#0d9488">③ VQ-VAE：离散码本网格</text>
+              <rect x="602" y="64" width="44" height="36" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+              <text x="624" y="86" text-anchor="middle" font-size="11" font-weight="800" fill="#1e3a8a">#37</text>
+              <rect x="660" y="64" width="44" height="36" rx="6" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.8"/>
+              <text x="682" y="86" text-anchor="middle" font-size="11" font-weight="800" fill="#115e59">#89</text>
+              <rect x="718" y="64" width="44" height="36" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+              <text x="740" y="86" text-anchor="middle" font-size="11" font-weight="800" fill="#92400e">#12</text>
+              <rect x="631" y="112" width="44" height="36" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8"/>
+              <text x="653" y="134" text-anchor="middle" font-size="11" font-weight="800" fill="#5b21b6">#53</text>
+              <rect x="689" y="112" width="44" height="36" rx="6" fill="#ffe4e6" stroke="#e11d48" stroke-width="1.8"/>
+              <text x="711" y="134" text-anchor="middle" font-size="11" font-weight="800" fill="#9f1239">#64</text>
+              <text x="682" y="168" text-anchor="middle" font-size="11" fill="var(--text-secondary)">argmin 硬分配到独立离散词条</text>
+              <text x="682" y="186" text-anchor="middle" font-size="11" fill="#0d9488">拒绝跨模态求平均 → 清晰锐利！</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘原理图</span>
+            <strong>一图看懂三代隐空间演进（AE → VAE → VQ-VAE）</strong>：从“离散黑洞”，到“连续可采样但模糊”，再到“离散码本清晰锐利”。
+          </div>
+        </div>
+
+        <h3>11.4.2 VAE 核心公式：重参数化、KL 博弈与 ELBO 严格推导（对应 P31–P39）</h3>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 4：重参数化技巧、KL 闭式解与 ELBO 推导（对应课件 P30–P36, P39）</span>
+            <span class="tag-badge tag-exam">压轴大题级考点</span>
+          </div>
+          <div class="formula-plain">
+            <strong>为什么必须加 KL 项？（课件 P31–P32 灵魂拷问）</strong>如果只最小化重建误差，聪明的网络会把方差学成 0（即 $\sigma_i \to -\infty$），把噪声彻底消灭、退化成死记硬背的普通 AE！而加上 KL 项后，它在 $\sigma_i = 0$（方差 $=1$）且 $m_i = 0$ 时才取最小值 0，从而与重建误差形成绝妙博弈！
+          </div>
+          <div class="formula-math">
+            $$\text{① 重参数化技巧：}\quad c_i = \exp(\sigma_i) \times e_i + m_i,\qquad e_i \sim \mathcal{N}(0, 1)$$
+            $$\text{② KL 散度正则（课件 P30 形式）：}\quad \mathcal{L}_{\text{KL}} = \sum_{i} \Big(\exp(\sigma_i) - (1 + \sigma_i) + m_i^2\Big)$$
+            $$\text{③ 极大似然与 ELBO 推导（课件 P34–P35）：}$$
+            $$\log P(x) = \int_z q(z|x)\log\frac{P(z,x)}{q(z|x)}\,dz + \underbrace{\text{KL}\!\big(q(z|x)\,\|\,P(z|x)\big)}_{\ge 0} \ge L_b$$
+            $$L_b = \underbrace{\mathbb{E}_{q(z|x)}[\log P(x|z)]}_{\text{最大化重建似然（Decoder）}} - \underbrace{\text{KL}\!\big(q(z|x)\,\|\,P(z)\big)}_{\text{最小化后验与标准正态先验差异}}$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong><span class="term" data-term="reparameterization-trick">重参数化</span>的作用</strong>：把随机性外包给无关参数的 $e_i$，使梯度能沿 $c_i$ 顺畅反传给 $m_i, \sigma_i$</div>
+            <div class="symbol-item"><strong><span class="term" data-term="elbo">ELBO（$L_b$）</span></strong>：直接求 $\log P(x)$ 无法积分，改最大化其下界 $L_b$ 恰好等价于 VAE 训练！</div>
+            <div class="symbol-item"><strong>防“丢身份牌” Bug（P37–P38）</strong>：绝不能把所有样本塞进同一个正态分布，必须给每张图 $X_k$ 分配独立的 $(\mu_k, \sigma_k)$ 才能一一对应算 MSE，同时用 KL 统一向 $\mathcal{N}(0,I)$ 看齐！</div>
+            <div class="symbol-item"><strong>PyTorch 标配写法（P39）</strong>：<code>kl_loss = -0.5 * torch.sum(1 + log_var - mu.pow(2) - log_var.exp(), dim=1)</code>（把课件里的 $\sigma_i$ 记为 $\log\sigma^2$ 即 <code>log_var</code>）</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：1 维隐变量的 VAE 数值验证（为什么 $\sigma_i \to -\infty$ 会被 KL 痛打？）</summary>
+            <div class="worked-body">
+              <p>使用课件 P30 的 KL 正则项 $f(m,\sigma) = e^{\sigma} - (1 + \sigma) + m^2$，代入三组典型参数：</p>
+              <ol>
+                <li><strong>完美对齐标准正态</strong>：$m=0, \sigma=0 \implies e^0 - (1+0) + 0 = 1 - 1 = \mathbf{0}$（惩罚为 0，最低点！）。</li>
+                <li><strong>模型想偷懒消灭噪声</strong>：$m=0, \sigma=-3$（此时噪声缩放 $e^{-3}\approx 0.05$），代入得 $0.05 - (1 - 3) + 0 = \mathbf{+2.05}$！KL 惩罚骤增，强行阻止方差坍缩为 0！</li>
+                <li><strong>均值跑太远（孤岛化）</strong>：$m=3, \sigma=0 \implies 0 + 3^2 = \mathbf{+9.0}$！$m^2$ 扮演了 L2 正则化（课件 P32 批注），把所有样本强行拉回原点附近挤在一起！</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <!-- 互动实验 2 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：AE vs VAE 隐空间采样与重参数化实验室</div>
+            <span class="figure-badge badge-lab">点击画布 + 滑块</span>
+          </div>
+          <div class="lab-desc">
+            左侧切换 <strong>VAE</strong> 与 <strong>普通 AE</strong>，点击 2D 隐空间任意位置观察 Decoder 是生成平滑过渡月亮还是崩溃乱码；右侧亲手拖动 $m_i, \sigma_i$ 并点击重采样 $e_i$，亲眼验证 KL 散度如何阻止模型偷懒消灭噪声！
+          </div>
+          <div id="lab-vae-latent"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: VQ-VAE (Slides P40-P44)
+             ================================================================ -->
+        <h2 id="sec-vqvae" data-toc="11.5 VQ-VAE 离散码本与 STE"><span class="sec-num">11.5</span> VQ-VAE：用离散码本终结“生成模糊”（对应 P40–P44）</h2>
+
+        <div class="callout callout-intuition">
+          <div class="callout-title">🐱 课件 P40 经典比喻：为什么 VAE 生成的猫总是糊糊的？</div>
+          <p>
+            因为 VAE 的隐变量 $z$ 是<strong>连续的</strong>，“左胡须猫 $z_a$”和“右胡须猫 $z_b$”的分布云团会在隐空间重叠。当采样落在重叠区时，解码器被迫同时迎合两种可能、却只能输出一张图——在 MSE 损失下数学上的最优妥协就是<strong>像素取平均 → 糊成一团重影</strong>！<br>
+            <span class="term" data-term="vq-vae">VQ-VAE</span> 的破局极其果断：引入有限大小的离散<span class="term" data-term="codebook">码本（Codebook）</span>，强制<strong>硬分配</strong>——左胡须猫映射到索引 <code>#37</code>，右胡须猫映射到索引 <code>#89</code>，两者彻底独立无过渡，解码器只需在高度一致的同类内部做平均，图像瞬间变得<strong>清晰锐利</strong>！
+          </p>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap11/slide42_vqvae_arch.png" alt="课件 P42 VQ-VAE 完整架构与三项损失公式" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P42</span>
+            <strong>VQ-VAE 端到端数据流</strong>：CNN 编码器输出连续特征 $z_e(x)$ → 在码本 $\{e_1,\dots,e_K\}$ 中找 L2 距离最近的离散向量 $z_q(x) = e_k$（$k=\arg\min_i\|z_e(x)-e_i\|_2$）→ 喂给解码器重建。注意中间红色弧线 $\nabla_z L$：反向传播时直接把梯度跨过不可微的 $\arg\min$ 复制回编码器！
+          </div>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 5：Straight-Through Estimator（STE）与 VQ-VAE 三项损失（对应课件 P41–P43）</span>
+            <span class="tag-badge tag-exam">期末必背公式</span>
+          </div>
+          <div class="formula-plain">
+            <strong>最大工程障碍</strong>：最近邻查表 $\arg\min$ 是阶梯函数，导数几乎处处为 0，导致重建损失的梯度传不回 Encoder！<strong>破解神器</strong>就是 <span class="term" data-term="straight-through-estimator">Straight-Through Estimator（STE，直通估计器）</span>：利用停止梯度算子 $\text{sg}[\cdot]$（PyTorch 中的 <code>.detach()</code>），写出恒等魔术 $z + \text{sg}[z_q - z]$——<strong>前向数值严格等于 $z_q$，反向对 $z$ 求导恒等于 $1$！</strong>
+          </div>
+          <div class="formula-math">
+            $$\mathcal{L}_{\text{VQ-VAE}} = \underbrace{\big\|x - \text{decoder}\big(z + \text{sg}[z_q - z]\big)\big\|_2^2}_{\text{① 重建损失（STE：更新 Decoder 与 Encoder）}} + \underbrace{\beta\,\big\|\text{sg}[z] - z_q\big\|_2^2}_{\text{② Codebook Loss（码本向编码器靠拢）}} + \underbrace{\gamma\,\big\|z - \text{sg}[z_q]\big\|_2^2}_{\text{③ Commitment Loss（编码器向码本靠拢，}\gamma=0.25\beta\text{）}}$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$\text{sg}[u]$（stop-gradient）</strong>：前向保持原值 $u$，反向传播视作常数（梯度为 0），PyTorch 写为 <code>u.detach()</code></div>
+            <div class="symbol-item"><strong>Codebook Loss</strong>：冻结 $z$，只更新码本向量 $z_q$ 让词典追上编码器特征</div>
+            <div class="symbol-item"><strong>Commitment Loss</strong>：冻结 $z_q$，只更新编码器 $z$，防止 $z$ 数值无限漂移乱跑（权重通常取 $0.25$）</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：验证为什么 <code>z + (z_q - z).detach()</code> 前向用 $z_q$、反向导数为 1</summary>
+            <div class="worked-body">
+              <p>假设一维标量情形下编码器输出 $z = 1.8$，最近的码本向量 $z_q = 2.0$，令输入解码器的张量 $u = z + \text{sg}[z_q - z]$：</p>
+              <ol>
+                <li><strong>前向传播（Forward）</strong>：$\text{sg}[2.0 - 1.8] = 0.2$，所以 $u = 1.8 + 0.2 = \mathbf{2.0} = z_q$，解码器如实拿到离散码本向量！</li>
+                <li><strong>反向传播（Backward）</strong>：对 $z$ 求偏导时，$\text{sg}[z_q - z]$ 被当成常数（导数为 0），因此 $\frac{\partial u}{\partial z} = 1 + 0 = \mathbf{1}$！根据链式法则 $\frac{\partial \mathcal{L}}{\partial z} = \frac{\partial \mathcal{L}}{\partial u}\cdot 1 = \frac{\partial \mathcal{L}}{\partial z_q}$，梯度毫发无损地直通传回编码器！</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <!-- 互动实验 3 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 3：VQ-VAE 离散码本最近邻与直通估计器（STE）模拟器</div>
+            <span class="figure-badge badge-lab">点击画布交互</span>
+          </div>
+          <div class="lab-desc">
+            点击下方 2D 嵌入空间任意位置移动编码器连续输出 <code>z_e(x)</code>，实时观察它如何硬分配吸附到最近邻码本向量 $z_q$（蓝虚线）、STE 反向梯度如何直通抄回（红弧线），以及 Codebook Loss 与 Commitment Loss 的同步变化！
+          </div>
+          <div id="lab-vqvae-quantizer"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 6: 互动自测与期末高频题 (10 题)
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="11.6 互动自测与期末高频题"><span class="sec-num">11.6</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 在 Locally Linear Embedding（LLE）降维算法中，如果选择的近邻数 $K$ 过大（例如 $K=60$ 远超局部邻域规模），通常会导致什么后果？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 流形会断成许多互不相连的碎片尖角</button>
+              <button class="quiz-opt" data-val="B">B. 重建权重 $w_{i,j}$ 全部变成 0</button>
+              <button class="quiz-opt" data-val="C">C. 局部邻域跨越弯曲流形的不同层，失去非线性展开能力，降维结果退化混叠</button>
+              <button class="quiz-opt" data-val="D">D. 算法会自动退化为 VAE</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P10！$K$ 过小（如 $K=5$）会导致流形撕裂；$K$ 过大（如 $K=40,60$）会把流形对面层的点误认成邻居，破坏“局部线性”前提，导致颜色重新坍缩混杂。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> Laplacian Eigenmaps 最小化 $S = \frac{1}{2}\sum_{i,j} w_{i,j}\|z^i - z^j\|_2^2 = \mathbf{z}^T L\mathbf{z}$ 时，为什么要强制约束 $\text{Span}\{z^1,\dots,z^N\} = \mathbb{R}^M$？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 为了让图拉普拉斯矩阵 $L=D-W$ 变成对角矩阵</button>
+              <button class="quiz-opt" data-val="B">B. 为了防止所有低维点全部坍缩为全零平凡解 $z^1 = z^2 = \dots = z^N = \mathbf{0}$</button>
+              <button class="quiz-opt" data-val="C">C. 为了把 KL 散度转化为交叉熵损失</button>
+              <button class="quiz-opt" data-val="D">D. 为了加速反向传播梯度计算</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P12！若不加非退化约束，令所有 $z^i=\mathbf{0}$ 即可轻易得到 $S=0$ 的无意义平凡解。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 相比早期的 SNE，t-SNE 将低维空间相似度从高斯分布改为自由度为 1 的学生 t 分布 $\frac{1}{1+\|z^i-z^j\|^2}$，最核心的目的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 利用 t 分布的重尾特性，将高维中中等及较远距离的不同类样本在低维推得更远，缓解拥挤问题</button>
+              <button class="quiz-opt" data-val="B">B. 让模型能够直接对从未见过的新测试样本进行前向降维推理</button>
+              <button class="quiz-opt" data-val="C">C. 把高维近邻样本之间的距离拉得无限远</button>
+              <button class="quiz-opt" data-val="D">D. 彻底消除 KL 散度的计算</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P18！重尾分布衰减慢，为了匹配高维较小的相似度，低维必须把不同类的簇推开更大距离，从而完美化解拥挤坍缩。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 关于 UMAP 相比 t-SNE 的改进（课件 P21–P24），以下哪项描述是<strong>错误</strong>的？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. UMAP 去掉了全局归一化分母并仅在 $K$ 近邻上计算，运行速度远快于 t-SNE</button>
+              <button class="quiz-opt" data-val="B">B. UMAP 可以降到任意维度，而 t-SNE 通常局限于 2D/3D 可视化</button>
+              <button class="quiz-opt" data-val="C">C. UMAP 用交叉熵（CE）替代 KL 散度，增加了对高维远点的显式排斥项</button>
+              <button class="quiz-opt" data-val="D">D. UMAP 训练完成后可以像 VAE 那样从标准正态分布随机采样生成高清新图像</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P24！UMAP 与 t-SNE 一样是流形降维算法，没有生成式解码器，且课件明确指出其局限性为“只能学习已有数据分布，无法推广到新的数据分布上”。</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 在 VQ-VAE 中，编码器输出 $z$ 通过最近邻查找得到离散码本向量 $z_q$，由于 $\arg\min$ 不可微，训练时输入给解码器的 Straight-Through Estimator（STE）写法是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. $z_q + \text{sg}[z - z_q]$</button>
+              <button class="quiz-opt" data-val="B">B. $z + \text{sg}[z_q - z]$</button>
+              <button class="quiz-opt" data-val="C">C. $\text{sg}[z] + \text{sg}[z_q]$</button>
+              <button class="quiz-opt" data-val="D">D. $\exp(z_q)\cdot \varepsilon + z$</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P41–P42！$z + \text{sg}[z_q - z]$ 在前向传播时值严格等于 $z_q$，而在反向传播时 $\text{sg}[\cdot]$ 导数为 0，对 $z$ 的导数为 1，恰好把梯度直通回传给编码器！选项 A 前向值成了 $z$，丢失了离散量化效果。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 训练 VAE 时，如果只保留重建误差、去掉 KL 散度正则项，编码器依然会自动学会给隐变量保留方差接近 1 的随机噪声以维持隐空间连续性。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>对应课件 P31–P32！如果去掉 KL 正则项，为了把重建误差压到最低，编码器会偷懒把方差学成 0（$\sigma_i \to -\infty$），消灭所有噪声，彻底退化成普通的确定性 Auto-Encoder！</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 在 VAE 中，不能把所有真实样本直接塞进同一个共享的标准正态分布 $\mathcal{N}(0,I)$ 中采样，而必须给每个样本分配独立的均值 $\mu(x)$ 和方差 $\sigma(x)$，否则会丢失样本身份对应关系导致无法计算重建损失。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P37–P38！每个样本须有独立的 $(\mu_i, \sigma_i)$ 保留身份牌以对齐重建误差，同时通过 KL 散度把所有样本各自的分布统一向 $\mathcal{N}(0,I)$ 靠拢以保证隐空间连续。</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 请简述 VAE 中的「重参数化技巧（Reparameterization Trick）」是什么、为什么必须使用它，并写出 VAE 损失函数的两大组成部分及其各自作用。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>重参数化技巧</strong>：将从 $\mathcal{N}(m, \exp(2\sigma))$ 中直接采样的随机操作，改写为确定性线性变换加外部标准正态噪声：$c_i = \exp(\sigma_i)\cdot e_i + m_i$（其中 $e_i \sim \mathcal{N}(0,1)$）。</li>
+                  <li><strong>必要性</strong>：随机采样节点不可微，无法直接通过反向传播把梯度传给编码器；重参数化将随机性剥离到与参数无关的外部输入 $e_i$，从而使梯度顺畅回传更新 $m_i$ 与 $\sigma_i$。</li>
+                  <li><strong>损失两大组成</strong>：① <strong>重建损失（Reconstruction Loss / $\mathbb{E}_q[\log P(x|z)]$）</strong>，逼迫解码器忠实还原输入样本；② <strong>KL 散度正则项（$\text{KL}(q(z|x)\|P(z))$）</strong>，约束每个样本的隐分布向标准正态 $\mathcal{N}(0,I)$ 看齐（方差趋近 1、均值靠近 0），防止方差坍缩为 0 并确保隐空间连续可采样。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 为什么标准连续 VAE 生成的图像往往比较“模糊”？VQ-VAE 是如何解决这一问题的？并写出 VQ-VAE 总损失函数三项各自的含义。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>VAE 模糊成因</strong>：隐变量 $z$ 连续，不同模态样本（如左胡须猫与右胡须猫）的隐分布容易重叠；解码器在重叠区被迫用一张图覆盖多种可能，在 MSE 重建损失下最优解是对多种可能取像素平均，造成模糊。</li>
+                  <li><strong>VQ-VAE 破局</strong>：引入离散码本（Codebook），通过最近邻查找将连续编码 $z$ 硬分配为独立的离散码本向量 $z_q$（无模糊过渡），使解码器只需在高度相似的同类内部平均，图像清晰锐利。</li>
+                  <li><strong>三项损失含义</strong>：$\|x-\text{dec}(z+\text{sg}[z_q-z])\|_2^2 + \beta\|\text{sg}[z]-z_q\|_2^2 + \gamma\|z-\text{sg}[z_q]\|_2^2$：① <strong>重建损失</strong>（借助 STE 同时更新解码器与编码器）；② <strong>Codebook Loss</strong>（冻结 $z$，拉动码本向量向编码器输出靠拢）；③ <strong>Commitment Loss</strong>（冻结 $z_q$，约束编码器输出紧贴选中的码本，防漂移，常取 $\gamma=0.25\beta$）。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 推导题 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末推导 10</span> 请从最大化对数似然 $\log P(x)$ 出发，引入任意变分分布 $q(z|x)$，推导出 VAE 的证据下界（ELBO）$L_b = \mathbb{E}_{q(z|x)}[\log P(x|z)] - \text{KL}(q(z|x)\|P(z))$。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点推导步骤</summary>
+              <div class="worked-body">
+                <ol>
+                  <li>利用 $\int_z q(z|x)\,dz = 1$ 与贝叶斯公式 $P(x) = \frac{P(z,x)}{P(z|x)}$：
+                    $$\log P(x) = \int_z q(z|x)\log P(x)\,dz = \int_z q(z|x)\log\frac{P(z,x)}{P(z|x)}\,dz$$
+                  </li>
+                  <li>分子分母同乘 $q(z|x)$ 并拆分对数：
+                    $$\log P(x) = \int_z q(z|x)\log\frac{P(z,x)}{q(z|x)}\,dz + \int_z q(z|x)\log\frac{q(z|x)}{P(z|x)}\,dz = L_b + \text{KL}\big(q(z|x)\|P(z|x)\big)$$
+                  </li>
+                  <li>因 KL 散度非负（$\ge 0$），故 $\log P(x) \ge L_b$，即 $L_b$ 为对数似然的下界（ELBO）。将 $P(z,x)=P(x|z)P(z)$ 代入 $L_b$：
+                    $$L_b = \int_z q(z|x)\log\frac{P(x|z)P(z)}{q(z|x)}\,dz = \int_z q(z|x)\log P(x|z)\,dz - \int_z q(z|x)\log\frac{q(z|x)}{P(z)}\,dz = \mathbb{E}_{q(z|x)}[\log P(x|z)] - \text{KL}\big(q(z|x)\|P(z)\big)$$
+                  </li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap10.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 10 可解释性、压缩性与安全性</a>
+          <a href="chap12.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">下一章：Chap 12 自监督学习（MAE 与对比） →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap11-13-widgets.js"></script>
+</body>
+</html>

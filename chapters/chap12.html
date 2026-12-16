@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 12 自监督学习（MAE 与对比学习） · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap12" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第十二章 · 少标签范式核心 · 对应原课件 43 页</div>
+          <h1 class="chapter-title">Chap 12：自监督学习（MAE、对比学习与无负样本范式）</h1>
+          <p class="chapter-subtitle">
+            现代大模型与视觉基础模型的真正发动机：如何不花一分钱人工标注，让模型直接从海量无标签文本、语音与图像中“自己给自己出题”？本章系统串讲自监督学习的五大流派——生成式、预测式（MAE 75% 非对称遮蔽）、对比学习（SimCLR / InstDisc / MoCo / InfoNCE / Wav2vec 2.0）、自举法（BYOL）与显式正则（VICReg）。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 32 分钟 · 速通约 8 分钟</span>
+            <span class="meta-chip">🧪 内置 2 个交互实验 + 8 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末超高频核心章（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇铺垫与故事，仅保留<strong>五大流派骨架、MAE 三大差异、MoCo 队列+动量、InfoNCE 温度缩放、无负样本防坍塌与自测题</strong>。
+        </div>
+
+        <!-- 全章 5 分钟核心骨架 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 自监督本质</h4>
+              <p>把无标签数据 $x$ 拆成 $x'$ 与 $x''$ 自己监督自己，通过<span class="term" data-term="pretext-task">代理任务</span>学出强表征，迁移给各类<span class="term" data-term="downstream-task">下游任务</span>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. 语音遮蔽特殊性</h4>
+              <p>声学特征高度平滑，语音掩码必须<strong>遮连续多帧/特定维度</strong>（Mockingjay/TERA），自回归预测须跨步 <strong>$n&gt;3$</strong>（APC）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. MAE 三大法宝</h4>
+              <p><strong>ViT 全局视野</strong> + <strong>75% 高遮蔽</strong>破图像冗余 + <strong>非对称架构</strong>（重载编码器只算 25% 可见块，轻量解码器 10% 算全部）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. 对比学习“大且稳”</h4>
+              <p>SimCLR <strong>稳但不全</strong>（烧 Batch）；InstDisc <strong>全但不稳</strong>（Memory Bank 更新慢）；MoCo 靠<strong>队列 + 动量编码器（$m=0.999$）</strong>做到<strong>全且稳</strong>！</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. InfoNCE 与困难负例</h4>
+              <p>InfoNCE 即带<strong>温度 $T$</strong> 的多分类交叉熵；负样本要“够难但不能太难”（防把同类当负样本）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. 无负样本防坍塌</h4>
+              <p><strong>BYOL / SimSiam</strong> 靠 <strong>Predictor + Stop-Gradient（+动量）</strong>打破对称防坍塌；<strong>VICReg</strong> 靠<strong>方差+不变性+协方差</strong>显式防坍塌。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: 自监督全景与五大流派地图 (Slides P1-P5)
+             ================================================================ -->
+        <h2 id="sec-overview" data-toc="12.1 自监督全景与五大流派"><span class="sec-num">12.1</span> 承前启后：什么是自监督学习？（对应 P1–P5）</h2>
+
+        <div class="deep-only">
+          <p>
+            在传统有监督学习中，我们把输入 $x$ 喂给模型，用人类辛苦标注的标签 $y$ 监督输出 $\hat{y}$。而<span class="term" data-term="self-supervised-learning">自监督学习（Self-Supervised Learning, SSL）</span>直接把无标签样本 $x$ 巧妙拆成两部分 $x'$ 和 $x''$——喂给模型 $x'$，让它去预测 $x''$！我们在 Chap 6 学过的 <strong>BERT（完形填空）</strong>与 <strong>GPT（续写下一个词）</strong>，本质上正是文本领域的自监督学习。
+          </p>
+          <p>
+            同样的成功能否复制到<strong>语音（Speech）</strong>和<strong>图像（Image）</strong>？答案是肯定的：海量无标签图像/语音预训练出通用 Backbone 后，只需极少标注数据做 Linear Probe（冻结编码器只训线性分类头）或 Fine-tune，就能横扫图像分类、目标检测、语义分割、视觉导航与语音识别！
+          </p>
+        </div>
+
+        <!-- 自绘高清矢量图：自监督学习五大流派全景图 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 250" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <rect x="275" y="10" width="270" height="38" rx="10" fill="#2563eb"/>
+              <text x="410" y="34" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">自监督学习（SSL）五大核心流派</text>
+
+              <!-- Connecting lines -->
+              <path d="M410 48 L410 68 M92 68 L728 68 M92 68 L92 86 M251 68 L251 86 M410 68 L410 86 M569 68 L569 86 M728 68 L728 86"
+                    stroke="#64748b" stroke-width="1.8" fill="none"/>
+
+              <!-- 1. Generative -->
+              <rect x="16" y="88" width="152" height="148" rx="10" fill="var(--bg-elevated)" stroke="#2563eb" stroke-width="1.8"/>
+              <text x="92" y="110" text-anchor="middle" font-size="12.5" font-weight="800" fill="#2563eb">① 生成式</text>
+              <text x="92" y="128" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Generative</text>
+              <text x="92" y="154" text-anchor="middle" font-size="11" fill="var(--text)">遮蔽重建 / 预测未来</text>
+              <text x="92" y="176" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">BERT · GPT · APC</text>
+              <text x="92" y="194" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Mockingjay · iGPT</text>
+              <text x="92" y="220" text-anchor="middle" font-size="10" font-weight="700" fill="#d97706">痛点：图像像素难生成</text>
+
+              <!-- 2. Predictive -->
+              <rect x="175" y="88" width="152" height="148" rx="10" fill="var(--bg-elevated)" stroke="#0d9488" stroke-width="1.8"/>
+              <text x="251" y="110" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0d9488">② 预测式</text>
+              <text x="251" y="128" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Predictive</text>
+              <text x="251" y="154" text-anchor="middle" font-size="11" fill="var(--text)">旋转 · 拼图 · 聚类</text>
+              <text x="251" y="176" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">HuBERT · DeepCluster</text>
+              <text x="251" y="194" text-anchor="middle" font-size="11" font-weight="800" fill="#0d9488">★ MAE（75%遮蔽）</text>
+              <text x="251" y="220" text-anchor="middle" font-size="10" font-weight="700" fill="#0d9488">视觉高效非对称范式</text>
+
+              <!-- 3. Contrastive -->
+              <rect x="334" y="88" width="152" height="148" rx="10" fill="var(--bg-elevated)" stroke="#d97706" stroke-width="1.8"/>
+              <text x="410" y="110" text-anchor="middle" font-size="12.5" font-weight="800" fill="#d97706">③ 对比学习</text>
+              <text x="410" y="128" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Contrastive</text>
+              <text x="410" y="154" text-anchor="middle" font-size="11" fill="var(--text)">拉近正对 · 推远负对</text>
+              <text x="410" y="176" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">SimCLR · InstDisc</text>
+              <text x="410" y="194" text-anchor="middle" font-size="11" font-weight="800" fill="#d97706">★ MoCo · Wav2vec 2</text>
+              <text x="410" y="220" text-anchor="middle" font-size="10" font-weight="700" fill="#d97706">核心：大且稳负例字典</text>
+
+              <!-- 4. Bootstrapping -->
+              <rect x="493" y="88" width="152" height="148" rx="10" fill="var(--bg-elevated)" stroke="#7c3aed" stroke-width="1.8"/>
+              <text x="569" y="110" text-anchor="middle" font-size="12.5" font-weight="800" fill="#7c3aed">④ 自举法</text>
+              <text x="569" y="128" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Bootstrapping</text>
+              <text x="569" y="154" text-anchor="middle" font-size="11" fill="var(--text)">不要负样本！不对称</text>
+              <text x="569" y="176" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">BYOL · SimSiam</text>
+              <text x="569" y="194" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Data2vec（语音）</text>
+              <text x="569" y="220" text-anchor="middle" font-size="10" font-weight="700" fill="#7c3aed">Predictor+截断防坍塌</text>
+
+              <!-- 5. Regularization -->
+              <rect x="652" y="88" width="152" height="148" rx="10" fill="var(--bg-elevated)" stroke="#e11d48" stroke-width="1.8"/>
+              <text x="728" y="110" text-anchor="middle" font-size="12.5" font-weight="800" fill="#e11d48">⑤ 显式正则</text>
+              <text x="728" y="128" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Extra Reg</text>
+              <text x="728" y="154" text-anchor="middle" font-size="11" fill="var(--text)">不要负样本！显式惩罚</text>
+              <text x="728" y="176" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">VICReg</text>
+              <text x="728" y="194" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Barlow Twins · DeLoRes</text>
+              <text x="728" y="220" text-anchor="middle" font-size="10" font-weight="700" fill="#e11d48">方差+不变性+协方差</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘全景图</span>
+            <strong>Chap 12 整章逻辑脉络</strong>：全章严格围绕这五大流派层层演进——从“直接生成”遇到图像细节瓶颈，演进到“预测/MAE”和“对比学习”，再进化到彻底摆脱负样本负担的“自举法”与“显式正则”。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: 生成式、预测式与 MAE (Slides P6-P17)
+             ================================================================ -->
+        <h2 id="sec-gen-pred-mae" data-toc="12.2 生成式、预测式与 MAE"><span class="sec-num">12.2</span> 生成式、预测式与 MAE 非对称掩码（对应 P6–P17）</h2>
+
+        <h3>12.2.1 流派 ① 生成式：文本 → 语音的平滑陷阱（对应 P6–P10）</h3>
+        <p>
+          生成式自监督分两条支线：<strong>BERT 掩码重建（Masking）</strong>与 <strong>GPT 预测未来（Predicting Future）</strong>。但把文本思路搬到语音上时，课件 P7–P9 指出了一个极高频考点——<strong>声学特征的平滑性（Smoothness of acoustic features）</strong>：
+        </p>
+        <ul>
+          <li><strong>语音掩码（Mockingjay / TERA，P7–P8）</strong>：一帧语音只有 10ms，相邻两帧几乎一模一样！如果只像 BERT 那样遮住单帧，模型直接拿左右帧求个平均就蒙混过关了。因此必须<strong>连续遮盖多帧（时间维）</strong>，同时在 TERA 中<strong>遮盖特定频率维度（特征维）</strong>——这样反而能逼出更丰富的说话人（Speaker）信息！</li>
+          <li><strong>语音预测未来（APC，Autoregressive Predictive Coding，P9）</strong>：文本 GPT 预测下一词步长 $n=1$；而语音因为邻帧高度相似，APC 通常设置步长 <strong>$n &gt; 3$</strong>，强迫模型跨过局部平滑去捕捉真正的音素语义结构。</li>
+          <li><strong>图像生成（Image-GPT，P10）</strong>：把图像像素拉成一维序列逐像素自回归/掩码预测，但像素细节太繁杂、算力开销极大。</li>
+        </ul>
+
+        <h3>12.2.2 流派 ② 预测式：不生成细节，设计巧妙的代理任务（对应 P11–P15）</h3>
+        <p>
+          既然语音和图像包含大量难以逐像素生成的细枝末节，能否<strong>只做判别式预测而不做完整生成</strong>？早期经典思路包括：
+        </p>
+        <ul>
+          <li><strong>预测旋转角度（RotNet，P12）</strong>：把原图随机旋转 $0^\circ, 90^\circ, 180^\circ, 270^\circ$，让编码器做四分类。只有真正看懂“猫耳朵朝上、脚踩在地板上”，才能答对旋转角度！</li>
+          <li><strong>上下文相对位置预测（Context Prediction，P13）</strong>：裁剪图像中相邻的两个 Patch，让模型猜第二个块位于第一个块周围九宫格的哪个方位（语音中亦可用类似思想猜两段频谱的前后间隔）。</li>
+          <li><strong>预测聚类简化标签（HuBERT / BEST-RQ / DeepCluster，P14）</strong>：先对连续特征做 K-Means 聚类得到离散伪类别 ID（如 3, 9, 7, 12），再用掩码预测这些简化后的聚类编号。</li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap12/slide12_rotation_pretext.png" alt="课件 P12 图像旋转角度预测代理任务" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P12</span>
+            <strong>经典预测式代理任务：旋转角度预测</strong>：无需任何人工标注，只要把猫图旋转 4 个角度即可自动产出免费标签，逼迫 Encoder 理解物体的语义部件与自然朝向。
+          </div>
+        </div>
+
+        <h3>12.2.3 视觉里程碑：MAE（Masked Autoencoders，对应 P16–P17）</h3>
+        <p>
+          何恺明团队提出的 <span class="term" data-term="mae">MAE（Masked Autoencoder）</span> 彻底打通了视觉领域的掩码自监督之路！课件 P16 用极具洞察力的<strong>三大差异</strong>解释了“为什么 BERT 式的掩码在视觉上一直失败，直到 MAE 才一举封神”：
+        </p>
+
+        <!-- MAE 三大核心差异考点表 -->
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>对比维度（课件 P16 必考）</th>
+                <th>自然语言（BERT）</th>
+                <th>计算机视觉（MAE 破局方案）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>① 网络结构差异</strong></td>
+                <td>天然使用 Transformer 全局注意力</td>
+                <td>CNN 的 $3\times 3$ 局部偏置无法越过 75% 遮罩看全局；<strong>ViT（Transformer）每个 Patch 可看全图</strong>，天然适合全局推理重建！</td>
+              </tr>
+              <tr>
+                <td><strong>② 信息密度差异</strong></td>
+                <td>信息高度浓缩，盖住 15%–30% 的词就很难猜全意</td>
+                <td>图像像素高度冗余！只盖 15% 靠邻域插值就能作弊；必须采用 <strong>75% 超高比例 Masking</strong> 才能逼出高层语义！</td>
+              </tr>
+              <tr>
+                <td><strong>③ 编解码非对称差异</strong></td>
+                <td>编码器直接接一个简单线性头预测词表</td>
+                <td><strong>重载复杂编码器（只算 25% 可见 Token）</strong>承担全局语义理解 + <strong>轻量简单解码器（仅占 ~10% 算力，处理 100% Token）</strong>重建低阶像素；预训练结束后直接丢弃解码器！</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap12/slide17_mae_asymmetric.png" alt="课件 P17 MAE 非对称编码-解码结构示意图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P17</span>
+            <strong>MAE 非对称编码-解码结构（计算高效的秘密）</strong>：把图像切成 Patch 后随机扔掉 75%，<strong>重型 Encoder 完全不看灰色的 Mask Token</strong>，只算剩下的 25% 可见块；之后再把可学习的 Mask Token 拼回原位，交由极轻量的 Decoder 恢复整张火烈鸟图像——既学懂了全局语义，训练速度又暴涨 3 倍以上！
+          </div>
+        </div>
+
+        <!-- 互动实验 1 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：MAE 75% 遮蔽率与非对称算力加速实验室</div>
+            <span class="figure-badge badge-lab">滑块 + 随机遮罩</span>
+          </div>
+          <div class="lab-desc">
+            拖动 Patch 遮蔽比例滑块，一键对比 <strong>BERT 风格 15%</strong> 与 <strong>MAE 黄金 75%</strong> 时重型编码器处理的 Token 数量与训练提速倍数！
+          </div>
+          <div id="lab-mae-masking"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: 对比学习 SimCLR / InstDisc / MoCo / InfoNCE (Slides P18-P36)
+             ================================================================ -->
+        <h2 id="sec-contrastive" data-toc="12.3 对比学习：SimCLR、MoCo 与 InfoNCE"><span class="sec-num">12.3</span> 对比学习：SimCLR、InstDisc、MoCo 与 InfoNCE（对应 P18–P36）</h2>
+
+        <p>
+          <span class="term" data-term="contrastive-learning">对比学习（Contrastive Learning）</span> 的核心信念只有一句话：<strong>同一张图经过不同数据增强（裁剪、变色、模糊）得到的两个视角是“正样本（Positive）”，特征应该越近越好；不同图像互为“负样本（Negative）”，特征应该越远越好！</strong>
+        </p>
+
+        <h3>12.3.1 核心矛盾：如何构建一个“又大又稳”的负样本字典？（对应 P20–P26）</h3>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap12/slide20_simclr_pipeline.png" alt="课件 P20 SimCLR 架构与数据增强对比流程" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P20</span>
+            <strong>① <span class="term" data-term="simclr">SimCLR</span>（稳但不全）</strong>：同一只橘猫经随机裁剪、颜色失真、高斯模糊生成正样本对，其余图片（如小狗）作负样本，通过共享 Encoder + <strong>MLP 投影头</strong>拉近正对、推远负对。所有负样本都在当前 Batch 里用最新 Encoder 实时编码，<strong>一致性极佳</strong>，但必须靠<strong>极大 Batch Size（如 4096/8192）</strong>撑起负样本数量，显存极其昂贵！
+          </div>
+        </div>
+
+        <p>
+          为了摆脱超大 Batch 依赖，<strong>InstDisc（P21）</strong>引入了<span class="term" data-term="memory-bank">Memory Bank（记忆库）</span>，把整个数据集 128 万张图的特征全存在内存表里随机抽样当负样本。虽然负样本够多，但每次只更新极小一部分，导致表里存的都是老旧编码器算出来的过时特征——<strong>“全但不稳”（一致性极差）</strong>！
+        </p>
+
+        <p>
+          2020 年 CVPR 最佳论文提名 <strong><span class="term" data-term="moco">MoCo（Momentum Contrast）</span></strong> 一举破解了这一核心矛盾，在 7 个下游视觉任务（检测、分割等）上首次全面超越有监督预训练！秘诀正是<strong>两大绝妙创新</strong>（课件 P22–P24）：
+        </p>
+        <ol>
+          <li><strong>创新一：FIFO 队列（Queue）——保证字典“足够大”</strong>：抛弃全量 Memory Bank，改用固定长度的先进先出队列（如 $K=65536$）保存最近若干步的 Key 特征——新批次入队、最旧批次出队，彻底将<strong>字典大小与 Batch Size 解耦</strong>（Batch Size 只需 256 也能拥有 65536 个负样本）！</li>
+          <li><strong>创新二：动量编码器（Momentum Encoder）——保证特征“足够稳”</strong>：Query 编码器 $\theta_q$ 正常靠反向传播梯度更新；Key 编码器 $\theta_k$ <strong>不接收梯度（<code>k.detach()</code>）</strong>，而是按动量公式极其缓慢地跟随 $\theta_q$：
+            $$\theta_k \leftarrow m\,\theta_k + (1 - m)\,\theta_q \qquad (\text{通常取 } m = 0.999)$$
+            每次只有 $0.1\%$ 参数换新、$99.9\%$ 保持不变，因此队列里跨越多个 Step 的所有负样本特征几乎出自同一个稳定编码器，一致性极佳！
+          </li>
+        </ol>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap12/slide23_moco_queue.png" alt="课件 P23 MoCo 队列字典与负样本数量对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P23</span>
+            <strong>MoCo 创新一（FIFO 队列）</strong>：将字典大小与 Batch Size 彻底解耦，负样本规模达到 65536（远超 SimCLR 的 8192，又比 InstDisc 128 万更省内存且新鲜）。
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap12/slide25_simclr_instdisc_moco.png" alt="课件 P25 SimCLR、InstDisc 与 MoCo 三方终极对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P25</span>
+            <strong>期末必考三方对比图</strong>：SimCLR（端到端双梯度，<strong>稳但不全</strong>）vs InstDisc（记忆库抽样，<strong>全但不稳</strong>）vs MoCo（队列+无梯度动量编码器，<strong>全且稳</strong>）！
+          </div>
+        </div>
+
+        <h3>12.3.2 InfoNCE 损失函数与温度系数 $T$（对应 P26–P27）</h3>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：InfoNCE 对比损失与温度系数缩放（对应课件 P26–P27）</span>
+            <span class="tag-badge tag-exam">必考计算</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：<span class="term" data-term="infonce">InfoNCE</span> 本质上就是一道<strong>“$(K+1)$ 选 1”的交叉熵选择题</strong>（课件 P26 伪代码 <code>CrossEntropyLoss(logits/t, zeros(N))</code>）——把正样本对的匹配度排在第 0 号位，其余 $K$ 个负样本排在后面，强迫模型把第 0 号位的 Softmax 概率推向 $100\%$！而<span class="term" data-term="temperature-scaling">温度系数 $T$</span> 控制打分的“敏感度”。
+          </div>
+          <div class="formula-math">
+            $$\mathcal{L}_{\text{InfoNCE}} = -\log \frac{\exp(q \cdot k^+ / T)}{\exp(q \cdot k^+ / T) + \sum_{j=1}^{K} \exp(q \cdot k^-_j / T)}$$
+            $$\text{带温度 Softmax：}\quad y_i' = \frac{\exp(y_i / T)}{\sum_j \exp(y_j / T)}$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$q \cdot k^+$</strong>：查询图与其自身数据增强模板（正样本）的相似度</div>
+            <div class="symbol-item"><strong>$K$ 个 $k^-_j$</strong>：来自队列或同 Batch 的部分负样本（不必算全量 128 万，省算力！）</div>
+            <div class="symbol-item"><strong>温度 $T$ 越小</strong>：分布越尖锐，梯度集中猛攻与正样本最相似的<strong>困难负样本</strong></div>
+            <div class="symbol-item"><strong>温度 $T$ 越大</strong>：分布越平滑，所有负样本权重趋近均匀</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：课件 P27 原题手算——温度 $T=1$ vs $T=100$ 的震撼差异</summary>
+            <div class="worked-body">
+              <p>假设三个候选打分分别为 $y_1 = 100,\ y_2 = 10,\ y_3 = 1$：</p>
+              <ol>
+                <li><strong>不加温度（$T=1$）</strong>：$e^{100}$ 比 $e^{10}$ 大了 $e^{90} \approx 10^{39}$ 倍！归一化后 $y_1' \approx \mathbf{1.00},\ y_2' \approx \mathbf{0},\ y_3' \approx \mathbf{0}$——梯度几乎完全饱和消失！</li>
+                <li><strong>调大温度（$T=100$）</strong>：先除以 $T$ 得到 $[1.0,\ 0.1,\ 0.01]$，分别取指数得 $e^1 \approx 2.718,\ e^{0.1} \approx 1.105,\ e^{0.01} \approx 1.010$，总和 $\approx 4.833$；归一化后 $y_1' \approx \mathbf{0.56},\ y_2' \approx \mathbf{0.23},\ y_3' \approx \mathbf{0.21}$——保留了温和平滑的梯度分布！</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <!-- 互动实验 2 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：InfoNCE 温度缩放 &amp; MoCo 队列动量模拟器</div>
+            <span class="figure-badge badge-lab">双面板交互</span>
+          </div>
+          <div class="lab-desc">
+            左侧切换“余弦相似度”与“课件 P27 原数 <code>[100,10,1]</code>”拖动温度 $T$；右侧对比 MoCo 标配 <code>m=0.999</code> 与无动量 <code>m=0</code> 时队列特征的漂移幅度！
+          </div>
+          <div id="lab-infonce-moco"></div>
+        </div>
+
+        <h3>12.3.3 多视角对比、语音 Wav2vec 2.0 与“困难负样本”的哲学（对应 P28–P36）</h3>
+        <ul>
+          <li><strong>CMC（Contrastive Multiview Coding，P28）</strong>：不局限于同一图像的裁剪增强，而是把同一物体的<strong>多个视角/模态</strong>（如亮度、色度、深度图、语义分割图）视作匹配的正样本对，其余场景视作不匹配负样本。</li>
+          <li><strong>语音对比演进链（P29–P32）</strong>：<strong>CPC（GRU）/ Wav2vec（CNN）</strong>用过去语境预测未来帧并与随机帧做对比 → <strong>VQ-wav2vec</strong> 引入量化离散编号再喂给 Discrete BERT → <strong>Wav2vec 2.0</strong> 把两者合二为一端到端联合训练！</li>
+          <li><strong>课件 P32–P35 深度洞察（常考简答）</strong>：Wav2vec 2.0 为什么<strong>输入保留连续特征</strong>、<strong>目标采用量化离散向量</strong>，却用对比损失而非普通分类交叉熵？① 连续输入不丢声学细节；② 量化目标去除无关噪声提升泛化；③ 文本 BERT 词表有限（可直接做全词表分类，等价于用整个词表当负样本），而语音连续特征空间近乎拥有<strong>无限负样本</strong>，因此用对比学习采样部分负样本才是最优雅的解法！</li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap12/slide32_wav2vec2.png" alt="课件 P32 Wav2vec 2.0 连续输入与量化目标对比架构" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P32</span>
+            <strong>Wav2vec 2.0 核心架构</strong>：底层 CNN 编码器提取连续语音特征，中间遮住部分时间步送入 BERT 架构上下文网络，输出预测向量与对应位置的<strong>量化离散目标</strong>做正样本拉近（蓝虚线）、与句中其他被遮位置的量化目标做负样本推远（红虚线），全程联合训练！
+          </div>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">⚠️ 对比学习最大的痛点：<span class="term" data-term="hard-negatives">困难负样本（Hard Negatives）</span> 极难拿捏！（对应 P36）</div>
+          <p style="font-size:0.9rem;">
+            课件 P36 用一组猫图讲透了负样本选择的“两难困境”：假设锚点是一只橘猫——
+            ① 如果负样本全选蓝天、大树、海底，<strong>太简单了</strong>，模型光靠背景颜色就能蒙对，学不到猫的语义；
+            ② 如果选小狗、老虎、花豹，<strong>难度恰到好处（Hard Negatives）</strong>，逼着模型仔细区分物种特征；
+            ③ 如果不小心把<strong>另一只长得像的橘猫</strong>抽成了负样本（假负例 False Negative），<strong>“太难”反而会强行拆散同类语义</strong>！正因为负样本既费显存又难挑，研究者开始思考：<strong>能不能彻底不要负样本？</strong>
+          </p>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: 无负样本流派 BYOL 与 VICReg (Slides P37-P43)
+             ================================================================ -->
+        <h2 id="sec-no-negatives" data-toc="12.4 无负样本：BYOL 与 VICReg"><span class="sec-num">12.4</span> 彻底摆脱负样本：自举法（BYOL）与显式正则（VICReg）（对应 P37–P43）</h2>
+
+        <h3>12.4.1 流派 ④ 自举法（Bootstrapping）：为什么直接删负样本会坍塌？（对应 P37–P41）</h3>
+        <p>
+          如果简单粗暴地把对比学习的负样本删掉，只保留两个相同结构的编码器拉近正样本对，网络会瞬间学会一个作弊捷径——<strong>不管输入猫还是狗，永远输出同一个全零或常数向量</strong>！此时正样本距离严格为 0，损失直接归零，但表征彻底报废，这就是臭名昭著的 <span class="term" data-term="representation-collapse">表征坍塌（Representation Collapse）</span>。
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap12/slide38_bootstrapping_collapse.png" alt="课件 P38 无负样本坍塌与 Bootstrapping Predictor 防坍塌结构" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P38</span>
+            <strong><span class="term" data-term="bootstrapping-ssl">Bootstrapping</span> 打破对称防坍塌</strong>：左图对称双分支同时梯度更新会瞬间 Collapse！右图（如 SimSiam / BYOL）只更新右侧在线分支并额外串联一个 <strong>Predictor</strong>，左侧目标分支<strong>阻断梯度（<span class="term" data-term="stop-gradient">Stop-Gradient</span>）</strong>并通过拷贝或滑动平均跟随右侧更新！
+          </div>
+        </div>
+
+        <ul>
+          <li><strong>动态知识蒸馏直觉（P39）</strong>：普通知识蒸馏里 Teacher 固定不动、Student 拼命模仿 Teacher；而自举法中，Student 模仿 Teacher 变强后，反过来又把参数更新给 Teacher（Student becomes Teacher），像“左脚踩右脚螺旋升天”一样自我进化！</li>
+          <li><strong>三大代表作（P40）</strong>：
+            ① <strong><span class="term" data-term="byol">BYOL</span></strong>（图像）：Teacher 参数按滑动平均更新 $\theta \leftarrow \lambda\theta + (1-\lambda)\theta'$；
+            ② <strong>SimSiam</strong>（图像）：甚至省去滑动平均，直接参数共享拷贝 + Stop-Gradient + Predictor 同样不坍塌！
+            ③ <strong>Data2vec</strong>（语音/多模态）：Student 同时预测 Teacher <strong>多个隐藏层</strong>的平均表征。
+          </li>
+          <li><strong>Understanding BYOL 消融洞见（P41）</strong>：早期曾有人怀疑 BYOL 不坍塌是靠 MLP 里的 BatchNorm 悄悄引入了“隐式对比”（组内均值方差比较）；但后续更精细的实验表明，调整好初始化与权重后，<strong>即使不使用依赖 Batch 统计信息的 BN（不做任何显式或隐式对比），BYOL 依然有效</strong>！</li>
+        </ul>
+
+        <h3>12.4.2 流派 ⑤ 显式正则：VICReg 与 Barlow Twins（对应 P42–P43）</h3>
+        <p>
+          如果觉得 BYOL 靠不对称架构和 Stop-Gradient 防坍塌有点“玄学”，那么 <span class="term" data-term="vicreg">VICReg（Variance-Invariance-Covariance Regularization）</span> 与 Barlow Twins 走了最坦荡直白的路——<strong>把“不许坍塌”直接写进损失函数里</strong>！
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap12/slide43_vicreg.png" alt="课件 P43 VICReg 方差-不变性-协方差正则化示意图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P43</span>
+            <strong>VICReg 三管齐下防坍塌（同样适用于音频 DeLoRes）</strong>：
+            ① <strong>Invariance（不变性）</strong>：正样本对的两个输出向量越近越好（MSE 最小化）；
+            ② <strong>Variance（方差项）</strong>：强迫一个 Batch 内每个特征维度的标准差必须<strong>大于预设阈值</strong>，直接一棒打死“全输出常数”的坍塌作弊！
+            ③ <strong>Covariance（协方差项）</strong>：强迫特征协方差矩阵的<strong>非对角线元素趋近 0</strong>，确保不同维度各司其职、绝不学出重复冗余的维度！
+          </div>
+        </div>
+
+        <!-- 五大自监督流派期末总对照表 -->
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>自监督流派</th>
+                <th>核心机制</th>
+                <th>代表模型</th>
+                <th>是否需负样本</th>
+                <th>主要优缺点 / 考点</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>① 生成式</strong></td>
+                <td>掩码像素/帧重建或自回归预测未来</td>
+                <td>BERT, GPT, Mockingjay, TERA, APC, iGPT</td>
+                <td>否</td>
+                <td>文本封神；语音须防声学平滑（多帧遮罩/$n&gt;3$）</td>
+              </tr>
+              <tr>
+                <td><strong>② 预测式 / MAE</strong></td>
+                <td>旋转/拼图/聚类预测；MAE 75% 遮罩非对称重建</td>
+                <td>RotNet, HuBERT, DeepCluster, <strong>MAE</strong></td>
+                <td>否</td>
+                <td>MAE 借助 ViT + 非对称结构兼顾语义与 3×+ 提速</td>
+              </tr>
+              <tr>
+                <td><strong>③ 对比学习</strong></td>
+                <td>InfoNCE 拉近正对、推远海量负对</td>
+                <td>SimCLR, InstDisc, <strong>MoCo</strong>, CMC, Wav2vec 2.0</td>
+                <td><strong>是</strong></td>
+                <td>MoCo 队列+动量破“大且稳”矛盾；困难负样本难选</td>
+              </tr>
+              <tr>
+                <td><strong>④ 自举法</strong></td>
+                <td>在线分支加 Predictor + 目标分支 Stop-Gradient</td>
+                <td><strong>BYOL</strong>, SimSiam, Data2vec</td>
+                <td>否</td>
+                <td>无需大 Batch 与负例字典；靠不对称结构防坍塌</td>
+              </tr>
+              <tr>
+                <td><strong>⑤ 显式正则</strong></td>
+                <td>损失中显式约束方差 &gt; 阈值 + 协方差去相关</td>
+                <td><strong>VICReg</strong>, Barlow Twins, DeLoRes</td>
+                <td>否</td>
+                <td>防坍塌机理最透明，无需动量编码器与 Predictor</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: 互动自测与期末高频简答 (10 题)
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="12.5 互动自测与期末高频题"><span class="sec-num">12.5</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 在语音自监督模型（如 Mockingjay、TERA、APC）中，为什么不能像文本 BERT/GPT 那样只遮蔽单帧或只预测紧邻的下一帧（$n=1$）？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 因为语音帧不能输入 Transformer</button>
+              <button class="quiz-opt" data-val="B">B. 因为语音数据没有时间顺序</button>
+              <button class="quiz-opt" data-val="C">C. 因为声学特征在相邻帧之间高度平滑相似，单帧遮蔽或 $n=1$ 极易靠局部插值作弊，学不到深层语义</button>
+              <button class="quiz-opt" data-val="D">D. 因为遮蔽单帧会导致表征坍塌</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P8–P9！声学特征高度平滑，因此语音掩码必须遮蔽连续多帧（及特定频率维度），APC 预测未来步长通常需要 $n&gt;3$。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> MAE（Masked Autoencoders）在视觉预训练中能大幅提速且效果拔群，其“非对称编码-解码结构”具体指的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 重载编码器只计算未被遮蔽的 25% 可见 Patch；轻量解码器（约 10% 算力）拼接 Mask Token 后计算全部 100% Token</button>
+              <button class="quiz-opt" data-val="B">B. 轻量编码器计算全部 100% Token；重载解码器只计算被遮蔽的 75% Token</button>
+              <button class="quiz-opt" data-val="C">C. 编码器用 CNN，解码器用 RNN</button>
+              <button class="quiz-opt" data-val="D">D. 编码器用动量更新，解码器用梯度下降更新</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P17！重型 ViT 编码器完全跳过 75% 的 Mask Token，只算 25% 可见块，极大削减了 $O(N^2)$ 自注意力开销；轻量解码器负责恢复低阶像素，预训练完即丢弃。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 对比学习三大经典框架中，分别对应课件 P25 评价“稳但不全”、“全但不稳”、“全且稳”的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. MoCo、SimCLR、InstDisc</button>
+              <button class="quiz-opt" data-val="B">B. SimCLR、InstDisc、MoCo</button>
+              <button class="quiz-opt" data-val="C">C. InstDisc、MoCo、SimCLR</button>
+              <button class="quiz-opt" data-val="D">D. SimCLR、BYOL、VICReg</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P25！SimCLR 用同 Batch 实时编码（一致性极佳但受限 Batch 大小→稳但不全）；InstDisc 用全量 Memory Bank（负例极多但更新极慢不一致→全但不稳）；MoCo 用 FIFO 队列 + 动量编码器（全且稳）！</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 在 MoCo 中，Key 编码器的参数采用动量更新 $\theta_k \leftarrow m\theta_k + (1-m)\theta_q$，且通常取 $m=0.999$，主要目的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 让 Key 编码器每一步剧烈变化以增加随机扰动</button>
+              <button class="quiz-opt" data-val="B">B. 直接用反向传播梯度更新 Key 编码器</button>
+              <button class="quiz-opt" data-val="C">C. 减小 FIFO 队列的长度</button>
+              <button class="quiz-opt" data-val="D">D. 让 Key 编码器极其缓慢平滑地演化，保证队列中跨越多个历史步骤存入的负样本特征高度一致</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P24！$m=0.999$ 意味着每次只更新 $0.1\%$ 参数，从而保证了队列里前后多个批次生成的 Key 特征处于几乎一致的特征空间中。</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 在无负样本方法 VICReg 中，三项正则损失分别负责什么功能？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. Invariance 拉近正样本对；Variance 强迫每维方差大于阈值防坍塌；Covariance 令非对角协方差趋近 0 消除维度冗余</button>
+              <button class="quiz-opt" data-val="B">B. Invariance 推远负样本；Variance 缩小方差至 0；Covariance 增大维度相关性</button>
+              <button class="quiz-opt" data-val="C">C. 仅靠 Invariance 即可防止表征坍塌，后两项只用于提速</button>
+              <button class="quiz-opt" data-val="D">D. 必须搭配 65536 长度的 FIFO 负样本队列使用</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P43！Variance 防所有样本坍缩成同一个常数点；Covariance 防止不同特征通道学成一模一样的重复信息；Invariance 保证正样本视角语义一致。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 在对比学习中，负样本选得越难（与锚点图像外观越接近）效果就一定越好，没有任何上限。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>对应课件 P36（<em>The negative examples should be hard enough, but cannot be too hard</em>）。负样本如果太像锚点（例如拿另一只橘猫作为橘猫的负样本），就会成为假负例（False Negative），强行把同一语义类别拆散！</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 在 InfoNCE 损失中，当原始相似度打分差距极大时（例如 $[100, 10, 1]$），增大温度系数 $T$ 可以平滑 Softmax 输出概率分布、缓解梯度饱和。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P27 手算实例：$T=1$ 时概率坍缩为 $[1,0,0]$，$T=100$ 时平滑为 $[0.56, 0.23, 0.21]$。</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 从自然语言（BERT）迁移到视觉（MAE）做掩码自监督时，存在哪三大核心差异？MAE 是如何针对这三大差异做架构设计的？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>结构差异</strong>：CNN 具有局部偏置，遮蔽大块像素后难以跨区域推理；MAE 选用 <strong>ViT（Transformer）</strong>，每个 Patch 具备全局视野，能推理被遮盖物体的整体结构。</li>
+                  <li><strong>信息密度差异</strong>：文本词义密集（遮 15%–30% 即有难度），而图像像素高度空间冗余；MAE 采用高达 <strong>75% 的高比例随机遮蔽</strong>，杜绝简单邻域插值作弊，迫使模型学习高层语义。</li>
+                  <li><strong>解码与计算效率差异</strong>：像素重建属于低阶任务，无需深层解码器；MAE 采用<strong>非对称结构</strong>——重载编码器仅计算 25% 可见 Token（大幅提速省显存），轻量解码器（约 10% 算力）拼回 Mask Token 后重建全部像素，预训练完即丢弃解码器。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 对比学习的核心矛盾是什么？请对比 SimCLR、InstDisc 和 MoCo 三种构建负样本字典的方式，并说明 MoCo 的两大核心创新。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>核心矛盾</strong>：如何构建一个既“足够大（负样本数量多）”又“足够稳（负样本特征编码保持高度一致）”的负样本字典。</li>
+                  <li><strong>三者对比</strong>：
+                    <ul>
+                      <li><strong>SimCLR</strong>：用当前 Batch 内样本实时编码——一致性极佳但依赖超大 Batch Size（稳但不全）。</li>
+                      <li><strong>InstDisc</strong>：用 Memory Bank 存全数据集特征——负样本极多但逐批更新慢、特征过时不一致（全但不稳）。</li>
+                      <li><strong>MoCo</strong>：做到<strong>全且稳</strong>。</li>
+                    </ul>
+                  </li>
+                  <li><strong>MoCo 两大创新</strong>：① <strong>FIFO 队列（Queue）</strong>，新特征入队、最旧特征出队，将字典大小（如 65536）与 Batch Size 彻底解耦且省内存；② <strong>动量编码器（Momentum Encoder）</strong>，Key 编码器不经梯度更新，而是按 $\theta_k \leftarrow m\theta_k + (1-m)\theta_q$（$m=0.999$）缓慢演化，确保队列内新旧特征高度一致。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 10</span> 无负样本自监督学习直接拉近正样本对会发生什么问题？请分别说明 Bootstrapping（如 BYOL）与显式正则（如 VICReg）是如何解决该问题的。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>发生的问题——表征坍塌（Representation Collapse）</strong>：若仅拉近正样本且结构对称，编码器会偷懒对所有输入都输出相同的常数向量，使损失降为 0 但特征完全失效。</li>
+                  <li><strong>Bootstrapping（BYOL / SimSiam）解法</strong>：打破双分支对称性——仅在 Student（Online）分支额外串联一个 <strong>Predictor</strong> 并反向传播更新，对 Teacher（Target）分支施加 <strong>Stop-Gradient</strong> 截断梯度，并用滑动平均（BYOL）或拷贝（SimSiam）更新 Teacher，形似动态知识蒸馏从而避免坍塌。</li>
+                  <li><strong>VICReg 解法</strong>：在损失中直接加入三项显式约束：① <strong>Invariance</strong> 拉近正样本对；② <strong>Variance</strong> 强迫每个维度在 Batch 内的方差大于阈值（直接禁止常数输出）；③ <strong>Covariance</strong> 强迫协方差矩阵非对角线元素趋近 0（消除特征维度冗余）。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap11.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 11 无监督学习（降维与 VAE）</a>
+          <a href="chap13.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">下一章：Chap 13 半监督学习 →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap11-13-widgets.js"></script>
+</body>
+</html>

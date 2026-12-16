@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 6 ELMo、BERT 与 GPT · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap06" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第六章 · 预训练大模型三巨头 · 对应原课件 48 页</div>
+          <h1 class="chapter-title">Chap 6：ELMo、BERT 与 GPT</h1>
+          <p class="chapter-subtitle">
+            从“一词一向量”的静态词嵌入，跃迁到“见境变义”的上下文相关词表示！本章沿着 NLP 预训练演进主线，彻底拆解自监督学习原理、ELMo 双向 RNN 与多层加权融合、BERT 编码器双任务预训练与四大下游微调范式（含 ERNIE 与多语言 BERT 揭秘），以及 GPT 解码器从 GPT-1 到 GPT-4 的“大力出奇迹”进化史。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 34 分钟 · 速通约 8 分钟</span>
+            <span class="meta-chip">🧪 内置 3 个交互实验 + 9 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末超高频核心章（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇背景铺垫，仅保留<strong>必背架构对比、核心预训练任务、BERT 四大微调模板、GPT 进化里程碑与自测题</strong>。点右上角可随时切回「📖 精读模式」。
+        </div>
+
+        <!-- 全章考前速通核心总览卡 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 共同目标：上下文词嵌入</h4>
+              <p>解决静态词向量无法区分<strong>一词多义</strong>（如 <code>money bank / river bank / blood bank</code>）的难题，靠<strong>自监督学习</strong>吞下海量无标注语料。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. ELMo（Bi-RNN · 94M）</h4>
+              <p>正反两路 RNN 语言模型拼接，并用<strong>任务可学习的层权重</strong> $\alpha_1 h_1 + \alpha_2 h_2$ 融合深层表示（“我全都要”）；缺点是浅层拼接。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. BERT（Encoder · 340M）</h4>
+              <p>直接搬用 <strong>Transformer Encoder</strong>，用 <strong>MLM（完形填空）+ NSP（下一句预测）</strong>联合预训练，实现真正的<strong>深度双向理解</strong>且开源。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. BERT 四大下游 Case</h4>
+              <p>① 单句分类（用 <code>[CLS]</code>）；② 序列标注（每词输出）；③ 句对分类（<code>[CLS] S1 [SEP] S2</code>）；④ <strong>抽取式 QA</strong>（从零学起止两向量做点积+Softmax）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. BERT 两大经典拓展</h4>
+              <p><strong>ERNIE</strong> 针对中文改为<strong>实体/短语级遮盖</strong>；<strong>mBERT</strong> 证明跨语言空间存在可加减的“语言偏移向量”。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. GPT（Decoder · 单向自回归）</h4>
+              <p>基于 <strong>Transformer Decoder</strong> 单向预测下一词，从 GPT-1（微调）→ GPT-2（Zero-shot）→ GPT-3（175B <strong>Few-shot &amp; 涌现</strong>）→ GPT-4（多模态），注意 <strong>Few-shot ≠ Fine-tuning</strong>！</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: LLM Paradigm & Contextualized Word Embedding (P7-P14)
+             ================================================================ -->
+        <h2 id="sec-contextualized" data-toc="6.1 预训练范式与上下文词嵌入"><span class="sec-num">6.1</span> 大语言模型范式与上下文词嵌入（对应 P7–P14）</h2>
+
+        <div class="deep-only">
+          <p>
+            在计算机视觉（CV）领域，大家早就习惯了“<strong>先在 ImageNet 上预训练一个强力 CNN 底座，再拿去赋能图像分类、目标检测、语义分割等各种任务</strong>”。但早期 NLP 却一直处于“手工作坊时代”——文本分类设计一个网络、情感分析设计一个网络、问答再另设计一个网络，彼此孤立。直到 2018 年 <span class="term" data-term="llm">大语言模型（LLM）</span> 时代拉开帷幕，NLP 终于迎来自己的“ImageNet 时刻”：<strong>用超大规模无标注文本预训练一个通用底座模型，一鱼多吃赋能所有下游任务！</strong>
+          </p>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap06/slide08_llm_paradigm.png" alt="课件 P8 从 ImageNet CNN 到预训练大语言模型范式演进" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P8</span>
+            <strong>NLP 的范式革命（点击放大）</strong>：中间是传统 NLP 为每个下游任务从零单独设计神经网络；底部是现代预训练范式——先在超大规模文本数据集上自监督预训练一个大语言模型，再去辅助所有 NLP 下游任务。
+          </div>
+        </div>
+
+        <h3>6.1.1 静态词向量的致命局限：一词多义（Polysemy，P9–P12）</h3>
+        <p>
+          传统的 1-of-N 独热编码缺乏语义关系，而静态 Word Embedding（如 Word2Vec）虽然能把 <code>dog / cat / bird</code> 聚到一起，却存在一个根本缺陷：<strong>每个单词在词典里永远只对应一个固定不变的向量！</strong>
+        </p>
+        <p>
+          但真实语言里<strong>同一个词在不同语境下意思天差地别</strong>（P10）：
+        </p>
+        <ul>
+          <li><code>Have you paid that money to the <strong>bank</strong> yet?</code>（银行 · 金融机构）</li>
+          <li><code>The victim was found lying dead on the river <strong>bank</strong>.</code>（河岸 · 地理地形）</li>
+          <li><code>The hospital has its own blood <strong>bank</strong>.</code>（血库 · 储存库——它到底是“第三种词义”，还是偏向银行的衍生义？）</li>
+        </ul>
+        <p>
+          因此，现代预训练模型的核心追求是 <span class="term" data-term="contextualized-embedding">Contextualized Word Embedding（上下文相关词嵌入）</span>：把整句话一起输入模型，让同一个词 <code>bank</code> 根据周围语境<strong>动态产出截然不同的向量表示</strong>！
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap06/slide12_contextualized_embedding.png" alt="课件 P12 上下文相关词嵌入示意图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P12</span>
+            <strong>见境变色：同一个词 <code>bank</code> 的三种向量</strong>：搭配 <code>money</code> 时产出深蓝向量，搭配 <code>river</code> 时产出橙色向量，搭配 <code>blood</code> 时产出浅蓝向量（语义上介于“存钱的库”与一般容器之间，更靠近金融 bank）。
+          </div>
+        </div>
+
+        <!-- 互动实验 1：多义词上下文向量切换实验室 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：静态词向量 vs 上下文词嵌入多义词实验室（还原课件 P10–P12）</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            点击下方 4 个包含 <code>bank</code> 的课件原句，观察<strong>静态 Word2Vec（永远塌缩到同一点）</strong>与<strong>上下文词嵌入（动态漂移到不同语义簇）</strong>在二维语义空间中的位置与余弦相似度变化！
+          </div>
+          <div id="lab-polysemy-embedding"></div>
+        </div>
+
+        <div class="callout callout-exam">
+          <div class="callout-title">📌 为什么预训练不需要人工标注？—— <span class="term" data-term="self-supervised-learning">Self-Supervised Learning（自监督学习，P14）</span> <span class="tag-badge tag-exam">考点</span></div>
+          <p style="margin:0;">
+            传统有监督学习需要人类花天价为每条输入 $x$ 手工打标签 $y$；而<strong>自监督学习</strong>直接拿互联网上取之不尽的无标注文本 $x$，人工把它切成两部分 $x'$ 和 $x''$（例如挖空一个词当 $x''$，或者把下一个词当 $x''$），让模型用 $x'$ 去预测 $x''$——<strong>数据自己充当自己的监督标签</strong>！ELMo、BERT、GPT 全都是自监督学习的巅峰产物。
+          </p>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: ELMo (P15-P18)
+             ================================================================ -->
+        <h2 id="sec-elmo" data-toc="6.2 ELMo：双向 RNN 与多层融合"><span class="sec-num">6.2</span> ELMo：双向循环语言模型与“我全都要”多层融合（对应 P15–P18）</h2>
+
+        <p>
+          2018 年提出的 <span class="term" data-term="elmo">ELMo（Embeddings from Language Model，arXiv:1802.05365，约 94M 参数）</span> 率先引爆了上下文词嵌入革命。它的核心做法包含<strong>两大设计</strong>：
+        </p>
+        <ol>
+          <li>
+            <strong>双向 RNN 语言模型拼接（P15）</strong>：在海量无标注句子上，分别训练一个<strong>从左往右预测下一个词</strong>的正向多层 RNN/LSTM，和一个<strong>从右往左预测上一个词</strong>的反向多层 RNN/LSTM；取同一个词位置的正反向隐藏状态拼接，就得到了同时包含上文和下文信息的词向量！
+          </li>
+          <li>
+            <strong>多层隐藏态任务自适应加权（“我全都要”，P16–P18）</strong>：深层 LSTM 有多层隐藏状态 $h_1, h_2, \dots, h_L$，浅层往往偏向词法/句法信息，深层更偏向高层语义。到底用哪一层？ELMo 霸气选择<strong>全部加权求和</strong>：
+            $$\mathbf{e}_{\text{ELMo}} = \alpha_1 \mathbf{h}_1 + \alpha_2 \mathbf{h}_2 + \dots$$
+            其中权重 $\alpha_1, \alpha_2$ <strong>随下游任务一起反向传播自动学出来</strong>！
+          </li>
+        </ol>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap06/slide15_elmo_bilstm.png" alt="课件 P15 ELMo 双向 RNN 语言模型拼接" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P15</span>
+              <strong>ELMo 双向语言模型结构</strong>：左侧蓝色正向 RNN 从 <code>&lt;BOS&gt; 表格 总结了</code> 预测 <code>LSTM</code>；右侧橙色反向 RNN 从 <code>RNN 的 区别</code> 逆向预测；红框内把两路隐状态直接拼接！
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap06/slide18_elmo_layer_weights.png" alt="课件 P18 ELMo 多层权重热力图" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P18</span>
+              <strong>不同下游任务自动学出的层权重热力图</strong>：颜色越浅代表权重越大。可见指代消解（Coref）与阅读理解（SQuAD）非常看重浅层 <code>LSTM 1</code> 的精细词法边界，而情感分析（SST-5）等则均匀结合两层！
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">⚠️ ELMo 的历史局限（为什么会被 BERT 全面超越？对应 P48）</div>
+          <p style="margin:0;">
+            ① 骨架是 <strong>RNN/LSTM</strong>，串行计算训练慢、难以堆到超大参数规模；② 它的“双向”只是把<strong>两个各自独立训练的单向语言模型在最后浅层拼接</strong>，正向 RNN 在中间层里根本看不到右边信息，反向 RNN 也看不到左边，双向交互深度远不如 BERT！
+          </p>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: BERT (P19-P35)
+             ================================================================ -->
+        <h2 id="sec-bert" data-toc="6.3 BERT：原理、四大任务与拓展"><span class="sec-num">6.3</span> BERT：深度双向编码器、四大微调模板与跨语言奇迹（对应 P19–P35）</h2>
+
+        <p>
+          2018 年底 Google 推出 <span class="term" data-term="bert">BERT（Bidirectional Encoder Representations from Transformers，BERT-Large 约 340M 参数）</span>，横扫 11 项 NLP 榜单！架构上它大道至简：<strong>BERT = Transformer 的 Encoder 部分</strong>（上一章学的全连接双向 Self-Attention 堆叠）。
+        </p>
+
+        <h3>6.3.1 BERT 的两大联合自监督预训练任务（P21–P22 必考！）</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap06/slide21_bert_mlm.png" alt="课件 P21 BERT Masked LM 完形填空任务" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P21</span>
+              <strong>任务 1：<span class="term" data-term="mlm">Masked LM（MLM，完形填空）</span></strong>：把句子中随机 15% 的词遮盖（其中 <strong>80% 换 <code>[MASK]</code>、10% 换随机词、10% 保持原词</strong>），把被遮位置的输出向量送进词表大小的线性多分类器，靠<strong>左右完整双向语境</strong>猜出原词！
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap06/slide22_bert_nsp.png" alt="课件 P22 BERT Next Sentence Prediction 任务" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P22</span>
+              <strong>任务 2：<span class="term" data-term="nsp">Next Sentence Prediction（NSP，下一句预测）</span></strong>：构造 <code>[CLS] 醒醒吧 [SEP] 你没有妹妹</code>，将 <span class="term" data-term="cls-sep">[CLS]</span> 位置的输出送入二分类器，判断两句话在原文中是否相邻（50% 真实连续、50% 随机拼接）。<strong>MLM 与 NSP 同时联合训练！</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 追问深究：MLM 为什么要搞“80% [MASK] + 10% 随机词 + 10% 不变”这么麻烦？ <span class="tag-badge tag-prereq">补充理解 · 衔接 Chap 7 P14</span></div>
+          <p style="margin:0;">
+            因为下游微调（Fine-tuning）的真实句子里<strong>根本不会出现 <code>[MASK]</code> 这个符号</strong>！如果预训练时 100% 都替换成 <code>[MASK]</code>，模型就会偷懒——只在看到 <code>[MASK]</code> 时才认真结合上下文，看到正常词就直接抄输入本身。加入 10% 随机词和 10% 原词后，模型不知道每个正常词到底是不是被篡改过，被迫对<strong>每一个词都保持高度警惕并深度融合双向上下文</strong>！
+          </p>
+        </div>
+
+        <h3>6.3.2 如何使用 BERT？四大经典下游微调模板（Case 1–4，P23–P28 必考！）</h3>
+        <p>
+          BERT 下游微调奉行<strong>“最小架构改变原则”</strong>：BERT 庞大主体只需用下游标注数据微调（Fine-tune），顶部根据任务换一个从零训练（Trained from scratch）的极简线性输出头即可！
+        </p>
+
+        <!-- 互动实验 2：BERT 四大任务适配器 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：BERT 四大下游任务微调模板浏览器（还原课件 P23–P28 Case 1–4）</div>
+            <span class="figure-badge badge-lab">必考模板</span>
+          </div>
+          <div class="lab-desc">
+            切换 <strong>Case 1 单句分类</strong> / <strong>Case 2 序列标注</strong> / <strong>Case 3 句对推理</strong> / <strong>Case 4 抽取式问答（SQuAD）</strong>，直观对比输入组织方式（<code>[CLS] / [SEP]</code>）、输出提取位置，以及哪些参数是“微调”还是“从零学习”！
+          </div>
+          <div id="lab-bert-tasks"></div>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 高频难点精讲：BERT Case 4 <span class="term" data-term="extractive-qa">抽取式问答（SQuAD）</span> 的起止指针机制（对应 P26–P28）</span>
+            <span class="tag-badge tag-exam">压轴简答/计算</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：把问题 $Q$ 和文档 $D$ 拼成 <code>[CLS] q₁ q₂ [SEP] d₁ d₂ d₃</code> 送进 BERT；我们只需额外从零学习<strong>两个极小的向量</strong>——<strong>起点向量 $\mathbf{v}_s$（橙色）</strong>和<strong>终点向量 $\mathbf{v}_e$（蓝色）</strong>，让它们分别与文档每个词的 BERT 输出做点积再过 Softmax，概率最大的下标就是答案片段 $(s, e)$！
+          </div>
+          <div class="formula-math">
+            $$P_{\text{start}}(i) = \text{softmax}\!\left(\mathbf{v}_s^T \mathbf{h}_{d_i}\right),\qquad P_{\text{end}}(j) = \text{softmax}\!\left(\mathbf{v}_e^T \mathbf{h}_{d_j}\right)$$
+            $$\hat{s} = \arg\max_i P_{\text{start}}(i),\qquad \hat{e} = \arg\max_j P_{\text{end}}(j) \implies \text{Answer} = d_{\hat{s}}\cdots d_{\hat{e}}$$
+          </div>
+          <details class="worked-example">
+            <summary>🧮 点击展开：课件 P27–P28 数值示例验算（如何输出 “d₂ d₃”）</summary>
+            <div class="worked-body">
+              <p>假设文档只有 3 个词 $d_1, d_2, d_3$，BERT 输出向量为 $\mathbf{h}_{d_1}, \mathbf{h}_{d_2}, \mathbf{h}_{d_3}$：</p>
+              <ol>
+                <li><strong>预测起点 $s$（P27）</strong>：用橙色起点向量 $\mathbf{v}_s$ 与 3 个文档向量分别做点积，再过 Softmax 得到概率 $[0.3,\ \mathbf{0.5},\ 0.2]$ → 最大值在第 2 个位置，故 <strong>$s = 2$</strong>！</li>
+                <li><strong>预测终点 $e$（P28）</strong>：用蓝色终点向量 $\mathbf{v}_e$ 与 3 个文档向量分别做点积，再过 Softmax 得到概率 $[0.2,\ 0.1,\ \mathbf{0.7}]$ → 最大值在第 3 个位置，故 <strong>$e = 3$</strong>！</li>
+                <li><strong>截取答案</strong>：取文档下标 $2 \sim 3$，直接输出 <strong><code>"d₂ d₃"</code></strong>（注：实际解码时需约束 $s \le e$）。</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap06/slide27_bert_qa.png" alt="课件 P27 BERT Case 4 抽取式问答起止向量点积" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P27</span>
+            <strong>BERT 解 SQuAD 抽取式问答</strong>：黑框里的橙色（起点）和蓝色（终点）两个向量是全网唯一 <code>Learned from scratch</code> 的新增参数！它们与文档每个词的黄色输出向量做点积 + Softmax，直接定位答案起止边界。
+          </div>
+        </div>
+
+        <h3>6.3.3 进阶拓展：中文 ERNIE 与多语言 BERT 的神秘“语言向量”（P29–P35）</h3>
+        <ul>
+          <li>
+            <strong><span class="term" data-term="ernie">ERNIE（百度知识增强表示，P29）</span></strong>：原版 BERT 处理中文时按<strong>单个汉字</strong>随机遮盖（如 <code>哈 [X] 滨 是 [X] 龙江的省会</code>），模型很容易光靠字面固定搭配秒猜出来，根本没学到“哈尔滨是黑龙江省会”的深层知识。ERNIE 改为<strong>整词/实体/短语级连续遮盖</strong>（<code>[X][X][X] 是黑龙江的省会，国际 [X][X] 文化名城</code>），逼迫模型真正理解中文语义与世界知识！
+          </li>
+          <li>
+            <strong><span class="term" data-term="multilingual-bert">Multilingual BERT（mBERT，P30–P35）</span></strong>：用同一个 BERT 在 <strong>104 种语言</strong>的无标注语料上联合训练，无需任何双语对照词典，却涌现出神奇的<strong>跨语言零样本迁移能力</strong>——只用英文标注数据微调分类器，直接拿去测中文竟然也能做对！
+            <ul>
+              <li><strong>数据规模决定对齐质量（P32）</strong>：用 Mean Reciprocal Rank（MRR，越高越好）衡量中英词对齐效果，发现每种语言训练语料从 200k 增至 1000k 再到 Google 全量语料时，跨语言对齐度大幅跃升！</li>
+              <li><strong>语言信息藏在哪里？（P33–P35）</strong>：既然不同语言的同义词（如 <code>魚/fish</code>、<code>兔/rabbit</code>、<code>跳/jump</code>）在空间中靠得很近，那重构器怎么知道该吐出中文还是英文？研究发现：<strong>中文词向量均值与英文词向量均值之间存在一个稳定的“语言偏移向量”</strong>！把英文句子 <code>there is a cat</code> 的 mBERT 向量全部加上这个偏移量，竟然直接无监督翻译出了 <code>那 有 一 貓</code>！</li>
+            </ul>
+          </li>
+        </ul>
+
+        <!-- ================================================================
+             SECTION 4: GPT & Evolution (P36-P48)
+             ================================================================ -->
+        <h2 id="sec-gpt" data-toc="6.4 GPT 解码器、三巨头对比与进化史"><span class="sec-num">6.4</span> GPT：单向生成式预训练、三巨头大决战与 GPT-1→4 进化史（对应 P36–P48）</h2>
+
+        <p>
+          与 BERT 选择 Transformer Encoder 走“深度双向理解”路线不同，OpenAI 另辟蹊径，选择了 <strong>Transformer Decoder</strong>（仅解码器堆叠，使用 <span class="term" data-term="masked-self-attention">Masked Self-Attention</span>）打造 <span class="term" data-term="gpt">GPT（Generative Pre-Training）</span>！
+        </p>
+        <p>
+          GPT 的自监督预训练目标极其纯粹——<strong>单向预测下一个词（Next-Token Prediction）</strong>：输入 <code>&lt;BOS&gt; 潮水 退了</code>，第 3 个位置的查询向量 $q^3$ <strong>只能看到自己和左边的 $k^1, k^2, k^3$</strong>（完全看不到右边的未来词），算完多层后直接预测下一个词 <code>就</code>！正因为预训练和推理生成形态 100% 一致，GPT 天然是自由长文本生成的绝对王者。
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap06/slide40_gpt_autoregressive.png" alt="课件 P40 GPT 单向掩码自注意力预测下一词" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P40</span>
+            <strong>GPT 单向自回归工作机制</strong>：红框里的 $q^3$（<code>退了</code>）只与 $k^1, k^2, k^3$ 计算注意力权重 $\hat{\alpha}_{3,1}, \hat{\alpha}_{3,2}, \hat{\alpha}_{3,3}$，加权融合 $v^1, v^2, v^3$ 得到 $b^3$，经多层堆叠后预测下一个词 <code>就</code>——右侧的 $k^4, v^4$ 被因果掩码彻底隔绝。
+          </div>
+        </div>
+
+        <!-- 自绘高清 SVG：ELMo vs BERT vs GPT 架构对比 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 265" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="a6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+                <marker id="a6b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+                </marker>
+                <marker id="a6t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+                </marker>
+                <marker id="a6p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+                </marker>
+              </defs>
+
+              <!-- ELMo -->
+              <rect x="12" y="14" width="252" height="238" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="138" y="38" text-anchor="middle" font-size="13.5" font-weight="800" fill="#d97706">ELMo (2018 · 94M)</text>
+              <text x="138" y="55" text-anchor="middle" font-size="10.5" fill="#64748b">双路独立 Bi-LSTM 浅层拼接</text>
+              <!-- Forward -->
+              <rect x="34" y="138" width="44" height="28" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+              <text x="56" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">→</text>
+              <rect x="116" y="138" width="44" height="28" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+              <text x="138" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">→</text>
+              <rect x="198" y="138" width="44" height="28" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+              <text x="220" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">→</text>
+              <line x1="78" y1="152" x2="112" y2="152" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a6b)"/>
+              <line x1="160" y1="152" x2="194" y2="152" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a6b)"/>
+              <!-- Backward -->
+              <rect x="34" y="92" width="44" height="28" rx="6" fill="#fef3c7" stroke="#d97706"/>
+              <text x="56" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">←</text>
+              <rect x="116" y="92" width="44" height="28" rx="6" fill="#fef3c7" stroke="#d97706"/>
+              <text x="138" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">←</text>
+              <rect x="198" y="92" width="44" height="28" rx="6" fill="#fef3c7" stroke="#d97706"/>
+              <text x="220" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">←</text>
+              <line x1="116" y1="106" x2="82" y2="106" stroke="#d97706" stroke-width="1.6" marker-end="url(#a6)"/>
+              <line x1="198" y1="106" x2="164" y2="106" stroke="#d97706" stroke-width="1.6" marker-end="url(#a6)"/>
+              <!-- Tokens -->
+              <text x="56" y="196" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">w₁</text>
+              <text x="138" y="196" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">w₂</text>
+              <text x="220" y="196" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">w₃</text>
+              <rect x="28" y="210" width="220" height="30" rx="6" fill="#fffbeb" stroke="#fde68a"/>
+              <text x="138" y="229" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">正反向隔离，顶层拼接 + α₁h₁+α₂h₂</text>
+
+              <!-- BERT -->
+              <rect x="284" y="14" width="252" height="238" rx="12" fill="var(--bg-elevated)" stroke="var(--teal-border)" stroke-width="1.5"/>
+              <text x="410" y="38" text-anchor="middle" font-size="13.5" font-weight="800" fill="#0d9488">BERT (2018 · 340M)</text>
+              <text x="410" y="55" text-anchor="middle" font-size="10.5" fill="#64748b">Transformer Encoder · 深度双向</text>
+              <!-- Nodes -->
+              <rect x="306" y="84" width="44" height="30" rx="6" fill="#f0fdfa" stroke="#0d9488"/>
+              <text x="328" y="103" text-anchor="middle" font-size="11" font-weight="700" fill="#115e59">T₁</text>
+              <rect x="388" y="84" width="44" height="30" rx="6" fill="#ccfbf1" stroke="#0d9488" stroke-width="2"/>
+              <text x="410" y="103" text-anchor="middle" font-size="11" font-weight="800" fill="#115e59">T₂</text>
+              <rect x="470" y="84" width="44" height="30" rx="6" fill="#f0fdfa" stroke="#0d9488"/>
+              <text x="492" y="103" text-anchor="middle" font-size="11" font-weight="700" fill="#115e59">T₃</text>
+              <!-- Full Mesh -->
+              <line x1="328" y1="170" x2="328" y2="118" stroke="#0d9488" stroke-width="1.5" marker-end="url(#a6t)"/>
+              <line x1="328" y1="170" x2="404" y2="118" stroke="#0d9488" stroke-width="1.5" marker-end="url(#a6t)"/>
+              <line x1="328" y1="170" x2="484" y2="118" stroke="#0d9488" stroke-width="1.2" opacity="0.5"/>
+              <line x1="410" y1="170" x2="334" y2="118" stroke="#0d9488" stroke-width="1.5" marker-end="url(#a6t)"/>
+              <line x1="410" y1="170" x2="410" y2="118" stroke="#0d9488" stroke-width="1.8" marker-end="url(#a6t)"/>
+              <line x1="410" y1="170" x2="486" y2="118" stroke="#0d9488" stroke-width="1.5" marker-end="url(#a6t)"/>
+              <line x1="492" y1="170" x2="336" y2="118" stroke="#0d9488" stroke-width="1.2" opacity="0.5"/>
+              <line x1="492" y1="170" x2="416" y2="118" stroke="#0d9488" stroke-width="1.5" marker-end="url(#a6t)"/>
+              <line x1="492" y1="170" x2="492" y2="118" stroke="#0d9488" stroke-width="1.5" marker-end="url(#a6t)"/>
+              <text x="328" y="196" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">w₁</text>
+              <text x="410" y="196" text-anchor="middle" font-size="11" font-weight="800" fill="#e11d48">[MASK]</text>
+              <text x="492" y="196" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">w₃</text>
+              <rect x="300" y="210" width="220" height="30" rx="6" fill="#f0fdfa" stroke="#99f6e4"/>
+              <text x="410" y="229" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f766e">全连接双向 Self-Attn · MLM + NSP</text>
+
+              <!-- GPT -->
+              <rect x="556" y="14" width="252" height="238" rx="12" fill="var(--bg-elevated)" stroke="var(--purple-border)" stroke-width="1.5"/>
+              <text x="682" y="38" text-anchor="middle" font-size="13.5" font-weight="800" fill="#7c3aed">GPT (2018→Now)</text>
+              <text x="682" y="55" text-anchor="middle" font-size="10.5" fill="#64748b">Transformer Decoder · 单向因果</text>
+              <rect x="578" y="84" width="44" height="30" rx="6" fill="#f5f3ff" stroke="#7c3aed"/>
+              <text x="600" y="103" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">T₁→w₂</text>
+              <rect x="660" y="84" width="44" height="30" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+              <text x="682" y="103" text-anchor="middle" font-size="11" font-weight="800" fill="#5b21b6">T₂→w₃</text>
+              <rect x="742" y="84" width="44" height="30" rx="6" fill="#f5f3ff" stroke="#7c3aed"/>
+              <text x="764" y="103" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">T₃→w₄</text>
+              <!-- Causal arrows only left-to-right -->
+              <line x1="600" y1="170" x2="600" y2="118" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#a6p)"/>
+              <line x1="600" y1="170" x2="676" y2="118" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#a6p)"/>
+              <line x1="600" y1="170" x2="756" y2="118" stroke="#7c3aed" stroke-width="1.2" opacity="0.6" marker-end="url(#a6p)"/>
+              <line x1="682" y1="170" x2="682" y2="118" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#a6p)"/>
+              <line x1="682" y1="170" x2="758" y2="118" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#a6p)"/>
+              <line x1="764" y1="170" x2="764" y2="118" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#a6p)"/>
+              <text x="600" y="196" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">w₁</text>
+              <text x="682" y="196" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">w₂</text>
+              <text x="764" y="196" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">w₃</text>
+              <rect x="572" y="210" width="220" height="30" rx="6" fill="#f5f3ff" stroke="#ddd6fe"/>
+              <text x="682" y="229" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6d28d9">Masked Self-Attn · 只看左边预测下词</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘原理图</span>
+            <strong>预训练三巨头信息流一目了然对比</strong>：ELMo 是两条独立单向通道的浅层拼接；BERT 每层全连接双向互看；GPT 用因果掩码严禁看右侧未来词，天生契合自回归生成！
+          </div>
+        </div>
+
+        <!-- 互动实验 3：ELMo vs BERT vs GPT 架构与注意力掩码对比器 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 3：ELMo vs BERT (MLM) vs GPT (自回归) 可见上下文实时对比器</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            在课件原句 <code>表格 | 总结了 | LSTM | 和 | RNN</code> 上切换三大模型并点击任意目标词，实时查看每个词<strong>真正能“看见”哪些上下文</strong>以及对应的预训练损失函数！
+          </div>
+          <div id="lab-elmo-bert-gpt"></div>
+        </div>
+
+        <h3>6.4.1 GPT-1 到 GPT-4 的进化史：“大力出奇迹”与涌现能力（P41–P47）</h3>
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>版本与年份</th>
+                <th>参数规模</th>
+                <th>核心里程碑与范式跃迁</th>
+                <th>历史局限 / 关键突破</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>GPT-1 (2018)</strong><br>探路者</td>
+                <td><strong>1.17 亿</strong> (117M)</td>
+                <td>确立<strong>“无监督预训练 + 有监督微调”</strong>范式</td>
+                <td>能力较弱，面对新任务必须重新收集数据做针对性微调</td>
+              </tr>
+              <tr>
+                <td><strong>GPT-2 (2019)</strong><br>零样本专家</td>
+                <td><strong>15 亿</strong> (1542M，×10+)</td>
+                <td>抛弃任务微调，强调 <strong><span class="term" data-term="zero-few-shot">Zero-shot Learning</span></strong>（直接用提示做翻译、问答、摘要 <code>TL;DR:</code>）</td>
+                <td>能力尚不足以媲美人类（问答 F1 约 54% vs 人类 90%）</td>
+              </tr>
+              <tr>
+                <td><strong>GPT-3 (2020)</strong><br>大力出奇迹</td>
+                <td><strong>1750 亿</strong> (175B，×100+)</td>
+                <td>展现强大<strong>语境学习与 Few-shot Learning</strong>：不改参数、仅靠 Prompt 举一反三！</td>
+                <td>质变：出现<strong><span class="term" data-term="emergent-abilities">涌现能力（Emergent Abilities）</span></strong>——规模跨过阈值后突然具备逻辑推理与常识</td>
+              </tr>
+              <tr>
+                <td><strong>GPT-4 (2023)</strong><br>多模态大师</td>
+                <td>官方未公布（推测 ~1.8 万亿）</td>
+                <td>纯文本跨越到<strong>多模态</strong>（图像、文本、表格、语音）</td>
+                <td>复杂推理暴涨、幻觉大幅减少、上下文长度从 8K 扩至 <strong>128K+</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap06/slide47_scaling_f1.png" alt="课件 P47 GPT-2 参数量与 F1 效果正相关曲线" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P47</span>
+            <strong>缩放定律（Scaling Law）初显威力</strong>：随着参数量从 <code>117M → 345M → 762M → 1542M</code> 递增，模型在 Zero-shot 问答上的 F1 分数几乎呈单调上升趋势，验证了“<strong>算力↑ + 参数量↑ + 高质量数据↑ ⇒ 智能水平持续提升</strong>”！⚠️ 牢记课件 P46 红字警告：<strong><code>few-shot ≠ fine-tuning</code>（少样本提示不更新模型任何权重参数！）</strong>
+          </div>
+        </div>
+
+        <h3>6.4.2 期末终极对比总表：ELMo vs BERT vs GPT（对应 P48 Summary）</h3>
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>对比维度</th>
+                <th>ELMo</th>
+                <th>BERT</th>
+                <th>GPT 系列</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>基础架构</strong></td>
+                <td>多层双向 RNN / LSTM</td>
+                <td><strong>Transformer Encoder</strong></td>
+                <td><strong>Transformer Decoder</strong></td>
+              </tr>
+              <tr>
+                <td><strong>上下文方向性</strong></td>
+                <td>浅层双向（正反独立训练再拼接）</td>
+                <td><strong>深度双向</strong>（每层全连接互看）</td>
+                <td><strong>单向（从左到右）</strong>因果掩码</td>
+              </tr>
+              <tr>
+                <td><strong>预训练任务</strong></td>
+                <td>正向 + 反向语言模型</td>
+                <td><strong>MLM（完形填空）+ NSP</strong></td>
+                <td>自回归预测下一词（CLM）</td>
+              </tr>
+              <tr>
+                <td><strong>开源与生态（P48）</strong></td>
+                <td>开源（已逐渐被 Transformer 替代）</td>
+                <td><strong>开源</strong>，可自由修改与本地微调部署</td>
+                <td>GPT-3/4/ChatGPT 等闭源，多通过 API 调用（另有 LLaMA 等开源 Decoder 家族）</td>
+              </tr>
+              <tr>
+                <td><strong>最擅长任务</strong></td>
+                <td>早期特征提取器</td>
+                <td><strong>NLU 理解任务</strong>（分类、标注、NLI、抽取式 QA）</td>
+                <td><strong>NLG 生成与通用推理</strong>（对话、写作、代码、Zero/Few-shot）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: 互动自测题与期末高频题 (10 题)
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="6.5 互动自测与期末高频题"><span class="sec-num">6.5</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 与传统的静态词嵌入（如 Word2Vec）相比，ELMo、BERT、GPT 产出的 Contextualized Word Embedding 解决的最核心痛点是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 把词向量维度压缩到了 1 维标量</button>
+              <button class="quiz-opt" data-val="B">B. 让每个词的向量在所有句子里保持绝对一致</button>
+              <button class="quiz-opt" data-val="C">C. 能够根据句子上下文语境动态改变词向量，准确区分一词多义（如 money bank 与 river bank）</button>
+              <button class="quiz-opt" data-val="D">D. 彻底取消了神经网络中的非线性激活函数</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P10–P12！静态词向量无法区分多义词，而上下文词嵌入会根据整句语境为同一词的不同语义产出不同向量。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 在 ELMo 中，面对深层双向 LSTM 产出的多个隐藏层表示 $h_1, h_2, \dots$，应该选用哪一层作为下游任务输入（课件 P16–P18）？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 永远只取最顶层 $h_L$，丢弃底层</button>
+              <button class="quiz-opt" data-val="B">B. “我全都要”——将各层表示按任务可学习的权重加权求和（$\alpha_1 h_1 + \alpha_2 h_2$）</button>
+              <button class="quiz-opt" data-val="C">C. 随机抽取其中一层</button>
+              <button class="quiz-opt" data-val="D">D. 永远只取最底层词嵌入</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P17–P18！不同下游任务偏爱的层次不同（如 SQuAD/Coref 偏爱浅层），ELMo 将各层做可学习的加权融合，权重随下游任务自动优化。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> BERT 在预训练阶段同时使用了哪两个自监督学习任务（课件 P21–P22）？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. Masked LM（MLM，掩码语言模型）与 Next Sentence Prediction（NSP，下一句预测）</button>
+              <button class="quiz-opt" data-val="B">B. 单向 Next-Token Prediction 与图像重构</button>
+              <button class="quiz-opt" data-val="C">C. CTC 语音对齐与对抗生成损失</button>
+              <button class="quiz-opt" data-val="D">D. 机器翻译与情感三分类</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P21–P22！MLM 负责学词级（token-level）深度双向语义，NSP 负责学句间（sequence-level）关系，两者同时联合训练。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 在使用 BERT 解 SQuAD 抽取式问答（Case 4，课件 P26–P28）时，需要从零开始学习（Learned from scratch）的新增参数是什么？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 一整个新的 Transformer Decoder</button>
+              <button class="quiz-opt" data-val="B">B. 词表大小 $V$ 的自回归生成分类头</button>
+              <button class="quiz-opt" data-val="C">C. 每个文档词各自独立的 LSTM 单元</button>
+              <button class="quiz-opt" data-val="D">D. 仅需两个向量（起点向量与终点向量），分别与文档词输出做点积 + Softmax 定位答案起止位置 $(s, e)$</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P27–P28！只需极简的橙蓝两向量与文档输出做点积+Softmax，分别 argmax 得到答案起止下标 $s$ 和 $e$！</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 百度提出的 ERNIE（课件 P29）针对中文对 BERT 所做的核心改进是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 把 Transformer Encoder 换成了单向 RNN</button>
+              <button class="quiz-opt" data-val="B">B. 彻底取消了 MLM 遮盖任务</button>
+              <button class="quiz-opt" data-val="C">C. 从单汉字遮盖升级为整词/短语/实体级连续遮盖（如同时遮盖“哈尔滨”“冰雪”），迫使模型学习知识</button>
+              <button class="quiz-opt" data-val="D">D. 只允许输入英文，不支持中文</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P29！中文单字遮盖太容易靠字面搭配猜对，整词/实体遮盖能逼迫模型掌握更深层的实体知识。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> GPT-3 的 Few-shot Learning（少样本学习）本质上就是用这几个示例对 GPT-3 做几步快速的梯度下降 Fine-tuning（微调）。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>课件 P46 明确标红：<code>few-shot ≠ fine-tuning（少样本 ≠ 微调）</code>！Few-shot 仅把示例放进提示词前向推理，<strong>完全不更新模型的任何权重参数</strong>！</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 虽然 ELMo 和 BERT 都利用了双向上下文信息，但 ELMo 基于 RNN 且仅把正反两路独立单向模型做浅层拼接，而 BERT 基于 Transformer Encoder 实现了每层内部的深度双向交互。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P48 Summary 终极总结，这也是 BERT 在绝大多数 NLU 任务上显著领先 ELMo 的结构根源。</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 请从基础架构、上下文方向性、预训练任务和适用场景四个维度，系统对比 ELMo、BERT 与 GPT。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>ELMo</strong>：架构为多层双向 RNN/LSTM；方向性为浅层双向（正向与反向语言模型独立训练后拼接，并对多层隐藏态做任务相关加权融合）；预训练任务为正反向单向语言模型；主要用于提供上下文特征表示。</li>
+                  <li><strong>BERT</strong>：架构为 Transformer Encoder；方向性为深度双向（每层全连接 Self-Attention）；预训练任务为 MLM（完形填空）+ NSP（下一句预测）；开源、最擅长自然语言理解（NLU：文本分类、槽位填充、NLI、抽取式问答），不擅长开放式长文本生成。</li>
+                  <li><strong>GPT</strong>：架构为 Transformer Decoder（带 Masked Self-Attention）；方向性为单向从左到右（防偷看未来）；预训练任务为自回归下一词预测（Next-Token Prediction）；天然擅长文本生成与通用推理，规模放大后涌现出 Zero/Few-shot 能力。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 在 BERT 微调中，<code>[CLS]</code> 和 <code>[SEP]</code> 两个特殊标记分别起什么作用？请简述 BERT 如何通过“最小架构改变原则”适配单句分类、序列标注、自然语言推理（NLI）和抽取式问答（QA）四类任务。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>标记作用</strong>：<code>[CLS]</code> 位于序列最开头，经多层自注意力汇聚整句全局语义，用于句子级分类输出；<code>[SEP]</code> 用于分隔两个不同的句子（或分隔问题与文档）。</li>
+                  <li><strong>四大任务适配</strong>：
+                    <ul>
+                      <li><strong>Case 1 单句分类（情感分析）</strong>：输入 <code>[CLS] S</code>，取 <code>[CLS]</code> 输出接线性分类器。</li>
+                      <li><strong>Case 2 序列标注（Slot Filling）</strong>：输入 <code>[CLS] w₁...wₙ</code>，取每个词 $w_i$ 对应位置的输出分别接线性分类器。</li>
+                      <li><strong>Case 3 句对分类（NLI）</strong>：输入 <code>[CLS] Premise [SEP] Hypothesis</code>，取 <code>[CLS]</code> 输出接三分类器（蕴含/矛盾/中立）。</li>
+                      <li><strong>Case 4 抽取式 QA（SQuAD）</strong>：输入 <code>[CLS] Question [SEP] Document</code>，从零学习起点/终点两个向量分别与文档每个词输出做点积+Softmax，定位答案区间 $(s, e)$。</li>
+                    </ul>
+                  </li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 10</span> 简述 GPT-1、GPT-2、GPT-3 到 GPT-4 的演进脉络，并说明什么是“涌现能力（Emergent Abilities）”以及多语言 BERT 中发现的“语言偏移向量”现象。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>GPT 演进</strong>：GPT-1（1.17亿）确立“预训练+微调”范式；GPT-2（15亿）抛弃微调转向 Zero-shot Learning；GPT-3（1750亿）展现强大的 Few-shot 上下文学习，无须改参数仅靠 Prompt 即可学会新任务；GPT-4（多模态、长上下文）显著降低幻觉并跃升复杂推理能力。</li>
+                  <li><strong>涌现能力</strong>：当模型参数量、数据规模与算力突破临界阈值（如 GPT-3 175B）时，模型突然展现出小规模模型完全不具备的逻辑推理、常识与少样本举一反三能力（量变引发质变）。</li>
+                  <li><strong>mBERT 语言偏移向量</strong>：mBERT 在 104 种语言上联合训练后，语义相近的跨语言词落在相邻空间，而中文均值与英文均值之间存在稳定偏移向量；将英文句子向量加上该语言偏移向量后再重构，可实现无监督词级中英转换。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap05.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 5 Attention 与 Transformer</a>
+          <a href="../index.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">🏠 全书脉络总览</a>
+          <a href="chap07.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;border-color:var(--primary);color:var(--primary);">下一章：Chap 7 Fine-tuning 与 Prompt →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap04-07-widgets.js"></script>
+</body>
+</html>

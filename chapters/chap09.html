@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 9 GNN 图神经网络 · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap09" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第九章 · 非欧空间与关系建模 · 对应原课件 49 页</div>
+          <h1 class="chapter-title">Chap 9：GNN 图神经网络</h1>
+          <p class="chapter-subtitle">
+            走出像素网格与一维序列，迈入社交网络、分子结构与交通路网的真实图世界：打通“空间域消息传递（NN4G → GAT → GIN）”与“谱域图滤波演进（拉普拉斯 $L=D-A$ → Spectral CNN → ChebNet → GCN）”两条主线，再一路攻克图池化、图自编码器（GAE）与动态时序图。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 32 分钟 · 速通约 8 分钟</span>
+            <span class="meta-chip">🧪 内置 3 个交互实验 + 10 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末高频推导章（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇类比与前置补课，仅保留<strong>必背定义、核心公式、原图批注、对比表与自测题</strong>。需要白话推导时点右上角切回「📖 精读模式」。
+        </div>
+
+        <!-- 全章考前速通核心总览卡 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 非欧图数据特点</h4>
+              <p>节点<strong>邻居数不固定、无天然顺序</strong>，强行压平喂 CNN 是“削足适履”，必须靠<strong>消息传递</strong>建模拓扑。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. 空间域三巨头</h4>
+              <p><strong>NN4G</strong>（均值一视同仁）→ <strong>GAT</strong>（动态注意力加权 $\alpha_{ij}$）→ <strong>GIN</strong>（<strong>Sum+MLP</strong> 追平 WL 同构上限）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. 拉普拉斯物理意义</h4>
+              <p>$L = D - A$；<strong>$Lf$</strong> 度量节点与邻居局部差值；<strong>$f^T L f$</strong> 度量全图平滑度（特征值小=低频平滑）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. 谱域三代演进</h4>
+              <p>1代 Spectral CNN（$O(n^3)$ 无局部性）→ 2代 <strong>ChebNet</strong>（多项式逼近+K近邻）→ 3代 <strong>GCN</strong>（一阶近似+重归一化）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. GCN 必背公式</h4>
+              <p>$H^{(l+1)}=\sigma(\tilde{D}^{-\frac{1}{2}}\tilde{A}\tilde{D}^{-\frac{1}{2}}H^{(l)}W^{(l)})$；$\tilde{A}=A+I$ 防忘自己，对称归一化治好“交际花”失衡。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. 池化、GAE 与动态图</h4>
+              <p><strong>TopKPooling</strong> 丢节点、<strong>DiffPool</strong> 聚超节点；<strong>GAE</strong> 用极简内积 $\sigma(ZZ^T)$ 逼出好 $Z$；<strong>Temporal GNN</strong> 仅重叠节点继承记忆。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: Why GNN & Pipeline (Slides P1-P8)
+             ================================================================ -->
+        <h2 id="sec-why-gnn" data-toc="9.1 为什么需要 GNN 与四层任务"><span class="sec-num">9.1</span> 走出网格：为什么需要 GNN？（对应 P1–P8）</h2>
+
+        <div class="deep-only">
+          <p>
+            前面几章里，CNN 征服了整齐排列的二维图像像素网格，RNN 与 Transformer 征服了一维文本和语音序列。但现实世界中，大量核心数据天生就不是规整的“格子”或“长队”——比如<strong>蛋白质分子三维结构（AlphaFold 用“图网络 + 注意力机制”攻克困扰生物学界 50 年的折叠难题，位置误差降到原子级 $10^{-10}\text{m}$ 以下，P2）</strong>、社交好友网、城市地铁网、基因调控网与大脑连接网（P3）。
+          </p>
+          <div class="callout callout-intuition">
+            <div class="callout-title">💡 大白话类比：为什么不能直接把社交网络塞进 CNN？</div>
+            <p>
+              CNN 的 $3\times 3$ 卷积核就像一只“固定 9 个格子的模子”，要求每个像素都稳稳拥有上、下、左、右等固定 8 个邻居。但在社交网络里，网红大 V 有 100 万个好友，社恐宅男只有 2 个好友，且好友之间根本没有“谁在左上角、谁在右下角”的顺序！强行用 CNN 处理图就是<strong>削足适履</strong>——我们必须为图量身打造一双新鞋：<strong>图神经网络（GNN）</strong>。
+            </p>
+          </div>
+        </div>
+
+        <p>
+          图属于典型的 <span class="term" data-term="non-euclidean">非欧几里得数据（Non-Euclidean Data）</span>，其两大本质特征是：① <strong>节点邻居数量不固定</strong>；② <strong>没有天然的空间/时间顺序</strong>，强行压平会彻底破坏拓扑连接关系。
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap09/slide04_euclidean_vs_graph.png" alt="课件 P4 欧几里得数据 vs 非欧几里得图数据" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P4</span>
+            <strong>欧几里得网格 vs 非欧几里得图结构（点击放大）</strong>：图像像素邻居固定且有序，适配 CNN；网络/图结构拓扑自由、邻居数不固定，必须由 GNN 处理。
+          </div>
+        </div>
+
+        <h3>9.1.1 GNN 通用流水线与四层级下游任务（P5–P8）</h3>
+        <p>
+          设计 GNN 的第一性原理只有一句中国古话：<strong>“近朱者赤，近墨者黑”</strong>——即 <span class="term" data-term="message-passing">消息传递（Message Passing）</span>，由<strong>局部性（Locality）、汇聚（Aggregation）、组合（Composition）</strong>三步构成。输入整张图的节点特征矩阵 $X \in \mathbb{R}^{n\times d}$ 和邻接矩阵 $A \in \mathbb{R}^{n\times n}$，经过多层“图卷积 + 激活函数 + Dropout”堆叠后，可以在<strong>四个尺度</strong>上输出预测：
+        </p>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap09/slide06_gnn_pipeline.png" alt="课件 P6 GNN Pipeline" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P6</span>
+              <strong>GNN 端到端标准流水线</strong>：输入 $(X, A)$ → 多层图卷积（邻居消息传递 + 激活 + Dropout）→ 输出节点/边/子图/全图预测。
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap09/slide07_multilevel_tasks.png" alt="课件 P7 GNN 多层级输出" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P7</span>
+              <strong>GNN 四大任务层级</strong>：① 微观节点分类（信用卡欺诈）；② 中观链路预测（推荐系统）；③ 介观子图聚类（社交圈/犯罪团伙发现）；④ 宏观全图预测（分子毒性与药物发现）。
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-exam">
+          <div class="callout-title">📌 消息传递的两大门派（P8 总纲） <span class="tag-badge tag-exam">考点</span></div>
+          <ul>
+            <li><strong><span class="term" data-term="spatial-gnn">空间域（Spatial Domain）</span></strong>：最直观——借鉴 CNN，直接在图拓扑上定义邻居聚合规则（Aggregation）并更新特征（Readout/Update）。代表：<strong>NN4G、GAT、GIN</strong>。</li>
+            <li><strong><span class="term" data-term="spectral-gnn">谱域（Spectral Domain）</span></strong>：更数学化——借助图信号处理理论，把图信号变换到“频率域”做滤波，再逆变换回顶点域。代表：<strong>Spectral CNN → ChebNet → GCN</strong>。</li>
+          </ul>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: Spatial-based GNN (Slides P9-P12)
+             ================================================================ -->
+        <h2 id="sec-spatial" data-toc="9.2 空间域：NN4G、GAT 与 GIN"><span class="sec-num">9.2</span> 空间域 GNN 三部曲：NN4G、GAT 与 GIN（对应 P9–P12）</h2>
+
+        <h3>9.2.1 NN4G：最朴素的“邻居平均法”（P10）</h3>
+        <p>
+          最早的空间域想法极其简单：更新节点 $v$ 在第 $k$ 层的表示 $h_v^{(k)}$ 时，把它的所有邻居 $\mathcal{N}(v)$ 和<strong>它自己（自环 $\{v\}$）</strong>的上一层特征取平均，再乘可学习权重矩阵 $W^{(k)}$ 并过激活函数 $\sigma$：
+          $$h_v^{(k)} = \sigma\!\left(W^{(k)} \cdot \text{mean}\!\left(\{h_u^{(k-1)} : u \in \mathcal{N}(v) \cup \{v\}\}\right)\right)$$
+        </p>
+        <p class="deep-only">
+          <strong>核心痛点</strong>：取平均意味着把所有邻居<strong>一视同仁</strong>！就像买房打听小区口碑，住了十年的老业主和刚路过的游客意见权重居然完全一样，显然不够聪明。
+        </p>
+
+        <h3>9.2.2 GAT（图注意力网络）：让节点自己给邻居打分（P11）</h3>
+        <p>
+          <span class="term" data-term="gat">GAT（Graph Attention Networks）</span>把第五章学过的 Attention 搬到了图上：每个节点动态计算它对每个邻居的重要程度 $\alpha_{ij}$，再加权求和！
+        </p>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">📐 核心公式 1：GAT 三步注意力聚合（对应课件 P11）</span>
+            <span class="tag-badge tag-exam">高频考点</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：先把节点特征映射一下，再用单层小网络给每条边算相似度打分 $e_{ij}$，在邻居范围内过 Softmax 变成百分比权重 $\alpha_{ij}$，最后按权重加权汇总！
+          </div>
+          <div class="formula-math">
+            $$\text{① 打分：} e_{ij} = a(W\mathbf{h}_i,\, W\mathbf{h}_j) \quad (\text{配 LeakyReLU 激活})$$
+            $$\text{② 归一化：} \alpha_{ij} = \text{softmax}_j(e_{ij}) = \frac{\exp(e_{ij})}{\sum_{k \in \mathcal{N}(i)} \exp(e_{ik})}$$
+            $$\text{③ 加权聚合：} \mathbf{h}'_i = \sigma\!\left(\sum_{j \in \mathcal{N}(i)} \alpha_{ij}\, W\mathbf{h}_j\right)$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>动态权重</strong>：不同节点、不同邻居权重随特征动态变化</div>
+            <div class="symbol-item"><strong>结构无关</strong>：无需预先知道整张图的结构，适配任意邻居数</div>
+            <div class="symbol-item"><strong>自环包含</strong>：通常 $\mathcal{N}(i)$ 包含节点 $i$ 自身（$\alpha_{ii}h_i$）</div>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap09/slide11_gat_mechanism.png" alt="课件 P11 GAT 图注意力网络" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P11</span>
+            <strong>GAT 核心优势与 5 节点计算示意</strong>：节点 $v_3$ 的新表示不再简单平均，而是 $\alpha_{3,0}h_0^0 + \alpha_{3,2}h_2^0 + \alpha_{3,4}h_4^0 + \alpha_{3,3}h_3^0$，权重完全由注意力机制动态分配。
+          </div>
+        </div>
+
+        <h3>9.2.3 GIN（图同构网络）：为什么“求和 + MLP”才能达到表达上限？（P12）</h3>
+        <p>
+          既然有平均（Mean）、最大值（Max）、求和（Sum）这么多种聚合方式，到底谁的图结构区分能力最强？2019 年的 <span class="term" data-term="gin">GIN（Graph Isomorphism Network）</span>给出了震撼学术界的理论答案：
+        </p>
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🔥 GIN 必背两大铁律（对应课件 P12） <span class="tag-badge tag-exam">常考简答/判断</span></div>
+          <ul>
+            <li><strong>表达能力天花板</strong>：已理论证明，消息传递 GNN 的表达能力上界等于经典的 <span class="term" data-term="wl-test">Weisfeiler-Lehman (WL) 图同构测试</span>。</li>
+            <li><strong>实现上限的唯一配方</strong>：
+              $$h_v^{(k)} = \text{MLP}^{(k)}\!\left(\left(1 + \epsilon^{(k)}\right) \cdot h_v^{(k-1)} + \sum_{u \in \mathcal{N}(v)} h_u^{(k-1)}\right)$$
+              <strong>① 必须用求和（Sum）</strong>，不能用 Mean 或 Max；<strong>② 必须用多层感知机（MLP）</strong>，不能只用 1 层感知机（因为单层线性变换不满足万能逼近定理，无法保证单射性）。
+            </li>
+          </ul>
+        </div>
+
+        <!-- 自绘高清 SVG：Mean / Max 失效 vs Sum 完胜 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 800 210" width="100%" style="max-width:780px;height:auto;font-family:var(--font-sans);">
+              <!-- Panel 1: Mean -->
+              <rect x="12" y="14" width="244" height="182" rx="12" fill="var(--bg-elevated)" stroke="var(--rose-border)" stroke-width="1.5"/>
+              <text x="134" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="var(--rose)">❌ Mean（平均）丢失邻居个数</text>
+              <text x="134" y="58" text-anchor="middle" font-size="11" fill="var(--text-muted)">只看特征比例，分不清规模</text>
+              <!-- Graph A: 2 blue -->
+              <line x1="70" y1="84" x2="70" y2="146" stroke="var(--border-strong)" stroke-width="2"/>
+              <circle cx="70" cy="84" r="11" fill="#3b82f6"/><circle cx="70" cy="115" r="11" fill="#06b6d4"/><circle cx="70" cy="146" r="11" fill="#3b82f6"/>
+              <text x="70" y="119" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">v</text>
+              <text x="122" y="119" text-anchor="middle" font-size="12" font-weight="800" fill="var(--text-muted)">vs.</text>
+              <!-- Graph B: 3 blue -->
+              <line x1="184" y1="84" x2="184" y2="115" stroke="var(--border-strong)" stroke-width="2"/>
+              <line x1="184" y1="115" x2="156" y2="146" stroke="var(--border-strong)" stroke-width="2"/>
+              <line x1="184" y1="115" x2="212" y2="146" stroke="var(--border-strong)" stroke-width="2"/>
+              <circle cx="184" cy="84" r="11" fill="#3b82f6"/><circle cx="184" cy="115" r="11" fill="#06b6d4"/>
+              <circle cx="156" cy="146" r="11" fill="#3b82f6"/><circle cx="212" cy="146" r="11" fill="#3b82f6"/>
+              <text x="184" y="119" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">v'</text>
+              <text x="134" y="180" text-anchor="middle" font-size="11" font-weight="700" fill="var(--rose)">Mean({蓝,蓝}) = Mean({蓝,蓝,蓝})</text>
+
+              <!-- Panel 2: Max -->
+              <rect x="278" y="14" width="244" height="182" rx="12" fill="var(--bg-elevated)" stroke="var(--amber-border)" stroke-width="1.5"/>
+              <text x="400" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="var(--amber)">❌ Max（最大）丢失重复频次</text>
+              <text x="400" y="58" text-anchor="middle" font-size="11" fill="var(--text-muted)">把多重集退化成去重集合</text>
+              <!-- Graph A: 1 green 1 red -->
+              <line x1="336" y1="84" x2="336" y2="146" stroke="var(--border-strong)" stroke-width="2"/>
+              <circle cx="336" cy="84" r="11" fill="#22c55e"/><circle cx="336" cy="115" r="11" fill="#06b6d4"/><circle cx="336" cy="146" r="11" fill="#ef4444"/>
+              <text x="336" y="119" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">v</text>
+              <text x="388" y="119" text-anchor="middle" font-size="12" font-weight="800" fill="var(--text-muted)">vs.</text>
+              <!-- Graph B: 1 green 2 red -->
+              <line x1="450" y1="84" x2="450" y2="115" stroke="var(--border-strong)" stroke-width="2"/>
+              <line x1="450" y1="115" x2="422" y2="146" stroke="var(--border-strong)" stroke-width="2"/>
+              <line x1="450" y1="115" x2="478" y2="146" stroke="var(--border-strong)" stroke-width="2"/>
+              <circle cx="450" cy="84" r="11" fill="#22c55e"/><circle cx="450" cy="115" r="11" fill="#06b6d4"/>
+              <circle cx="422" cy="146" r="11" fill="#ef4444"/><circle cx="478" cy="146" r="11" fill="#ef4444"/>
+              <text x="450" y="119" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">v'</text>
+              <text x="400" y="180" text-anchor="middle" font-size="11" font-weight="700" fill="var(--amber)">Max({绿,红}) = Max({绿,红,红})</text>
+
+              <!-- Panel 3: Sum (GIN) -->
+              <rect x="544" y="14" width="244" height="182" rx="12" fill="var(--teal-soft)" stroke="var(--teal-border)" stroke-width="1.8"/>
+              <text x="666" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="var(--teal)">✅ Sum（GIN）完整保留多重集</text>
+              <text x="666" y="58" text-anchor="middle" font-size="11" fill="var(--text-secondary)">同时记住“种类”和“数量”</text>
+              <rect x="568" y="80" width="196" height="32" rx="8" fill="var(--bg-elevated)" stroke="var(--teal-border)"/>
+              <text x="666" y="100" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--teal)">{蓝,蓝}=2蓝 ≠ {蓝,蓝,蓝}=3蓝</text>
+              <rect x="568" y="122" width="196" height="32" rx="8" fill="var(--bg-elevated)" stroke="var(--teal-border)"/>
+              <text x="666" y="142" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--teal)">{绿,红} ≠ {绿,红,红}</text>
+              <text x="666" y="180" text-anchor="middle" font-size="11" font-weight="800" fill="var(--teal)">Sum + MLP = 追平 WL 测试上限！</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘原理图</span>
+            <strong>为什么 GIN 坚持用 Sum 而不是 Mean/Max（直觉解读课件 P12）</strong>：Mean 只能捕获分布比例（分不清 1绿1红 vs 2绿2红），Max 只捕获去重集合，唯有 Sum 能完整无损编码邻居多重集！
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap09/slide12_gin_wl_fail.png" alt="课件 P12 GIN 公式与 Mean/Max 失效反例" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P12</span>
+            <strong>GIN 原课件核心图</strong>：红框突出两大创新点——<code>MLP</code> 与 <code>Σ</code>；底部三组经典反例 (a)(b)(c) 清晰标出 Mean 与 Max 分别在何种图结构下失效。
+          </div>
+        </div>
+
+        <!-- 互动实验 1 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：GNN 空间域消息传递实验室（NN4G vs GAT vs GIN）</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            100% 复现课件 P10–P11 的 5 节点图！点击任意节点切换观察中心，对比 <strong>NN4G 均值</strong>、<strong>GAT 动态注意力</strong>与 <strong>GIN 求和</strong>，并切换 <strong>1-Hop / 2-Hop</strong> 观察感受野扩大与过平滑趋势。
+          </div>
+          <div id="lab-gnn-message-passing"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: Graph Laplacian & Spectral Graph Theory (Slides P13-P24)
+             ================================================================ -->
+        <h2 id="sec-laplacian" data-toc="9.3 图拉普拉斯与谱域图傅里叶"><span class="sec-num">9.3</span> 谱域数学地基：图拉普拉斯 $L=D-A$ 与图傅里叶变换（对应 P13–P24）</h2>
+
+        <p class="deep-only">
+          信号处理里有一条超级强大的定理：<strong>“空间域的复杂卷积 $\iff$ 频率域的简单逐点相乘”</strong>。谱域 GNN 想把这条定理搬到图上——问题是，图没有时间轴 $t$，也没有正弦波 $e^{-j\omega t}$，怎么把图信号变换到“频率域”呢？答案就是用<strong>图拉普拉斯矩阵 $L$ 的特征向量</strong>充当图的“正弦波基底”！（课件 P13 注：选择拉普拉斯变换不需要满足狄利克雷条件，且推导出的公式计算复杂度低。）
+        </p>
+
+        <h3>9.3.1 三大基础矩阵：$A$、$D$ 与图拉普拉斯 $L$（P14–P15）</h3>
+        <p>
+          对于含 $n$ 个顶点的无向图 $G=(V, E)$：
+        </p>
+        <ul>
+          <li><strong><span class="term" data-term="adjacency-matrix">邻接矩阵 $A$</span></strong>：$A_{ij}=1$ 表示顶点 $i$ 与 $j$ 有边，否则为 0（无向图天然对称 $A=A^T$）。</li>
+          <li><strong><span class="term" data-term="degree-matrix">度矩阵 $D$</span></strong>：对角矩阵，$D_{ii} = \deg(v_i) = \sum_j A_{ij}$。</li>
+          <li><strong><span class="term" data-term="graph-laplacian">图拉普拉斯矩阵 $L$</span></strong>：三种最常用定义（均为半正定 $L \succeq 0$）：
+            $$L = D - A,\qquad L^{\text{rw}} = D^{-1}L,\qquad L^{\text{sym}} = D^{-1/2} L D^{-1/2} = I - D^{-1/2} A D^{-1/2}$$
+          </li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap09/slide15_graph_laplacian.png" alt="课件 P15 Graph Laplacian 矩阵示例" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P15</span>
+            <strong>6 节点无向图的 $D, A, L, L^{\text{rw}}, L^{\text{sym}}$ 完整对照</strong>：注意 $L$ 每行和为 0、对角线为节点度数、有边处为 $-1$；$L^{\text{rw}}$ 每行归一化后对角为 1 但不对称；$L^{\text{sym}}$ 既归一化又保持严格对称！
+          </div>
+        </div>
+
+        <h3>9.3.2 拉普拉斯的物理直觉：$Lf$ 局部差分与 $f^T L f$ 全局平滑度（P16–P18）</h3>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 2：拉普拉斯算子的局部与全局意义（对应课件 P16–P17）</span>
+            <span class="tag-badge tag-exam">必考计算与推导</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：把图上每个节点的值排成向量 $f$，算 <strong>$Lf$</strong> 就是在算“每个节点跟它邻居们差了多少”（局部梯度）；再左乘一个 $f^T$ 变成标量 <strong>$f^T L f$</strong>，就是把全图所有相邻节点的差值平方加起来，用来衡量整张图有多“平滑”还是多“剧烈振荡”！
+          </div>
+          <div class="formula-math">
+            $$(Lf)(v_i) = \sum_{v_j \in V} w_{i,j}\big(f(v_i) - f(v_j)\big)$$
+            $$f^T L f = \frac{1}{2}\sum_{v_i \in V}\sum_{v_j \in V} w_{i,j}\big(f(v_i) - f(v_j)\big)^2 \ge 0$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$Lf$（向量）</strong>：带空间位置的<strong>局部度量</strong>（每点与邻居的差值之和）</div>
+            <div class="symbol-item"><strong><span class="term" data-term="dirichlet-energy">$f^T L f$（标量）</span></strong>：不关心局部位置的<strong>全局冲突/平滑度</strong></div>
+            <div class="symbol-item"><strong>为何半正定 $L \succeq 0$？</strong>因为平方和永远 $\ge 0$，所以所有特征值 $\lambda_i \ge 0$！</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：还原课件 P16 极简手算例题（$f = [4, 2, 4, -3]^T$）</summary>
+            <div class="worked-body">
+              <p>课件 P16 的 4 节点图中，$v_0$ 连着 $v_1, v_2$（度=2），$v_1$ 连着 $v_0, v_2, v_3$（度=3），$v_2$ 连着 $v_0, v_1$（度=2），$v_3$ 只连着 $v_1$（度=1）。节点信号 $f = [4,\ 2,\ 4,\ -3]^T$。</p>
+              <ol>
+                <li><strong>算 $Lf$ 的第 1 项（顶点 $v_0$）</strong>：
+                  $(Lf)(v_0) = (Df - Af)_0 = 2 \times 4 - (2 + 4) = 8 - 6 = \mathbf{2}$。
+                  也可直接按差分算：$(4-2) + (4-4) = \mathbf{2}$！
+                </li>
+                <li><strong>算其余 3 项</strong>：
+                  $(Lf)(v_1) = 3\times 2 - (4+4-3) = \mathbf{1}$；
+                  $(Lf)(v_2) = 2\times 4 - (4+2) = \mathbf{2}$；
+                  $(Lf)(v_3) = 1\times(-3) - 2 = \mathbf{-5}$。
+                  合起来 $Lf = [2,\ 1,\ 2,\ -5]^T$！
+                </li>
+                <li><strong>算全局平滑度 $f^T L f$</strong>：
+                  $f^T L f = 4\times 2 + 2\times 1 + 4\times 2 + (-3)\times(-5) = 8 + 2 + 8 + 15 = \mathbf{33}$。
+                  用边差平方和验算：$(4-2)^2 + (4-4)^2 + (2-4)^2 + (2-(-3))^2 = 4 + 0 + 4 + 25 = \mathbf{33}$，分毫不差！
+                </li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <!-- 互动实验 2 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：图拉普拉斯 $L = D - A$ 与平滑度 $f^T L f$ 实时矩阵计算器</div>
+            <span class="figure-badge badge-lab">必考算例</span>
+          </div>
+          <div class="lab-desc">
+            默认加载课件 P16 原图与信号 $f=[4,2,4,-3]^T$！你可以<strong>点击图中的边实时增删连接</strong>，也可以<strong>拖动滑块修改节点信号</strong>，瞬间观察 $D, A, L, L^{\text{sym}}, Lf$ 与平滑度 $f^T L f$ 的联动变化。
+          </div>
+          <div id="lab-graph-laplacian"></div>
+        </div>
+
+        <h3>9.3.3 图拉普拉斯变换（图傅里叶变换，P19–P23）</h3>
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 前置补课：对称矩阵的特征分解 $L = U \Lambda U^T$ 意味着什么？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+          <p>
+            因为无向图的 $L$ 是实对称半正定矩阵，线性代数保证它一定能分解为 $L = U \Lambda U^T$：其中 $\Lambda = \text{diag}(\lambda_0, \lambda_1, \dots, \lambda_{n-1})$ 是按从小到大排好的非负特征值，$U = [\mathbf{u}_0, \mathbf{u}_1, \dots, \mathbf{u}_{n-1}]$ 的每一列是互相垂直且长度为 1 的特征向量（正交矩阵，满足 $U^T U = U U^T = I$）。把 $\mathbf{u}_k$ 代入平滑度公式立刻发现：$\mathbf{u}_k^T L \mathbf{u}_k = \lambda_k$——<strong>特征值 $\lambda_k$ 越小，特征向量 $\mathbf{u}_k$ 在图上越平滑（低频）；$\lambda_k$ 越大，振荡越剧烈（高频）！</strong>
+          </p>
+        </div>
+
+        <p>
+          因此，我们直接用 $U$ 作为傅里叶正交基，定义图信号在<strong>顶点域 $f$</strong>与<strong>谱域（频域）$\hat{f}$</strong>之间的双向变换：
+          $$\text{正变换（分解到频域）：}\ \hat{f} = U^T f \qquad\Longleftrightarrow\qquad \text{逆变换（合成回图域）：}\ f = U \hat{f}$$
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap09/slide23_spectral_freq.png" alt="课件 P23 Spectral Graph Theory 频域分解与逆变换" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P23</span>
+            <strong>图拉普拉斯逆变换与频率物理意义</strong>：特征值 $\lambda_0 \le \lambda_1 \le \lambda_2 \le \lambda_3$ 对应“低频平滑（绿）→ 中低频（浅蓝）→ 中高频（红）→ 高频振荡（深紫）”，顶点域信号 $f$ 正是这些不同频率基信号的线性合成！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: 3 Generations of Spectral GNN -> GCN (Slides P25-P39)
+             ================================================================ -->
+        <h2 id="sec-gcn" data-toc="9.4 谱域三代演进与 GCN 推导"><span class="sec-num">9.4</span> 谱域图卷积三代演进：Spectral CNN → ChebNet → GCN（对应 P25–P39）</h2>
+
+        <h3>9.4.1 第一代 Spectral CNN 及其三大致命硬伤（P25–P28）</h3>
+        <p>
+          利用“图域卷积 $\iff$ 谱域逐点相乘”，第一代谱域图卷积（Spectral CNN）把信号 $x$ 先用 $U^T$ 变到频域，乘一个可学习的对角滤波器矩阵 $g_\theta(\Lambda) = \text{diag}(\theta_0, \dots, \theta_{n-1})$，再用 $U$ 变回图域：
+          $$y = U \, g_\theta(\Lambda) \, U^T x$$
+        </p>
+        <div class="callout callout-warn">
+          <div class="callout-title">⚠️ 第一代 Spectral CNN 的三大缺陷（课件 P27 必背）</div>
+          <ol>
+            <li><strong>算力太高</strong>：必须做拉普拉斯特征值分解（$O(n^3)$）和三个大矩阵连乘，大图根本算不动。</li>
+            <li><strong>无空间局部性</strong>：频域直接按频率相乘无法限定在局部邻居聚合，与我们期望的“局部卷积”相去甚远。</li>
+            <li><strong>参数与图绑定</strong>：参数个数等于节点数 $n$，换一张图就得重新设计；理想图卷积核应与图大小无关！</li>
+          </ol>
+        </div>
+        <p>
+          同时课件 P28 特别点出了所有图网络的通病——<span class="term" data-term="over-smoothing">过平滑问题（Over-smoothing）</span>：<strong>GNN 很难做深</strong>，层数一多所有节点的特征反复融合就会趋于一致、丧失区分度。因此我们必须强制关注“$K$ 近邻”局部性！
+        </p>
+
+        <h3>9.4.2 第二代 ChebNet：多项式核与切比雪夫递推（P29–P33）</h3>
+        <p>
+          神来之笔出现了！如果我们不把 $g_\theta(\Lambda)$ 设为任意对角阵，而是限定成特征值 $\Lambda$ 的 <strong>$K$ 阶多项式</strong> $g_\theta(\Lambda) = \sum_{j=0}^{K-1} \alpha_j \Lambda^j$，利用正交性质 $U \Lambda^j U^T = (U\Lambda U^T)^j = L^j$，可怕的特征向量矩阵 $U$ 和 $U^T$ 竟然<strong>直接抵消消失了</strong>！
+          $$y = U\!\left(\sum_{j=0}^{K-1} \alpha_j \Lambda^j\right)\!U^T x = \sum_{j=0}^{K-1} \alpha_j L^j x$$
+          此时：① <strong>彻底绕开特征分解</strong>；② <strong>完美实现 $K$ 跳空间局部性</strong>（$L^j$ 仅涉及 $j$ 跳以内邻居）；③ <strong>参数只有 $K$ 个，与图大小 $n$ 无关！</strong>
+        </p>
+        <p>
+          为了连计算 $L^k$ 矩阵幂的 $O(n^3)$ 开销也一并省掉，<span class="term" data-term="chebnet">ChebNet</span> 进一步用<strong>切比雪夫多项式递推</strong>逼近卷积核（先将特征值缩放到定义域 $[-1, 1]$，即 $\tilde{L} = \frac{2}{\lambda_{\max}}L - I$）：
+          $$T_0(x) = 1,\quad T_1(x) = x,\quad T_k(x) = 2x\,T_{k-1}(x) - T_{k-2}(x)$$
+          $$y = g_{\theta'}(\tilde{L})x = \sum_{k=0}^{K} \theta'_k\, T_k(\tilde{L}) x$$
+          只需利用前两项线性递推，复杂度骤降到与边数呈线性 $O(K|E|)$！
+        </p>
+
+        <h3>9.4.3 第三代 GCN（图卷积网络）：谱域与空间域的完美大一统！（P34–P38）</h3>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 3：GCN 从一阶 ChebNet 推导与最终前向公式（对应课件 P34–P38）</span>
+            <span class="tag-badge tag-exam">压轴必考推导</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：把 ChebNet 截断到最精简的 1 阶（$K=1$），近似 $\lambda_{\max} \approx 2$，再合并两个参数并加上“加自环重归一化”，就诞生了统治图学习界的 <span class="term" data-term="gcn">GCN</span>！从空间域看，它本质就是“<strong>带自环 + 同时按自己和邻居度数做对称归一化</strong>的邻居聚合”。
+          </div>
+          <div class="formula-math">
+            $$\text{取 } K=1,\ \lambda_{\max}\approx 2,\ L^{\text{sym}} = I - D^{-\frac{1}{2}}AD^{-\frac{1}{2}},\ \theta=\theta'_0=-\theta'_1:$$
+            $$y \approx \theta'_0 x + \theta'_1 (L^{\text{sym}} - I) x = \theta\!\left(I + D^{-\frac{1}{2}} A D^{-\frac{1}{2}}\right)x$$
+            $$\xrightarrow{\text{重归一化技巧 (Renormalization Trick)}} \quad \boxed{H^{(l+1)} = \sigma\!\left(\tilde{D}^{-\frac{1}{2}}\,\tilde{A}\,\tilde{D}^{-\frac{1}{2}}\,H^{(l)}\,W^{(l)}\right)}$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$\tilde{A} = A + I_N$</strong>：加自环！解决纯 $AX$ <strong>“把自己忘了”</strong>的问题（P35）</div>
+            <div class="symbol-item"><strong>$\tilde{D}_{ii} = \sum_j \tilde{A}_{ij}$</strong>：加上自环后的新度矩阵</div>
+            <div class="symbol-item"><strong>$\tilde{D}^{-\frac{1}{2}}\tilde{A}\tilde{D}^{-\frac{1}{2}}$</strong>：对称归一化权重 $\frac{\tilde{A}_{ij}}{\sqrt{\tilde{D}_{ii}\tilde{D}_{jj}}}$，防梯度爆炸</div>
+            <div class="symbol-item"><strong>$H^{(l)}, W^{(l)}$</strong>：第 $l$ 层节点特征矩阵与可学习线性权重</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：为什么空间域非要“对称归一化”？交际花 vs 宅 数值手算（P37–P38）</summary>
+            <div class="worked-body">
+              <p>假设节点 $i$ 是个“宅”（加自环后度 $\tilde{D}_{ii}=2$，只连着自己和交际花 $j$），节点 $j$ 是个“交际花”（加自环后度 $\tilde{D}_{jj}=50$），两人初始特征均为标量 $1$：</p>
+              <ol>
+                <li><strong>不归一化（直接 $\tilde{A}X$）</strong>：交际花聚合 50 个邻居后数值暴涨到 $50$，宅只有 $2$，多层叠加直接数值爆炸！</li>
+                <li><strong>行归一化（$\tilde{D}^{-1}\tilde{A}X$）</strong>：宅给交际花分配的权重是 $1/\tilde{D}_{ii} = 1/2 = \mathbf{0.50}$——只除了自己的度，完全没管对面是个群发消息的“交际花”，高噪音信息被给了过高的权重！</li>
+                <li><strong>GCN 对称归一化（$\tilde{D}^{-\frac{1}{2}}\tilde{A}\tilde{D}^{-\frac{1}{2}}X$）</strong>：交际花传给宅的权重变为 $\frac{1}{\sqrt{2 \times 50}} = \frac{1}{10} = \mathbf{0.10}$！它<strong>同时兼顾了接收者（自己）和发送者（邻居）的度数</strong>，有效稀释了超级大节点的噪音。</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap09/slide34_gcn_derivation.png" alt="课件 P34 第三代图滤波 GCN 推导" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P34</span>
+            <strong>GCN 经典五步推导（必背原图）</strong>：看清右侧的四个关键简化条件（$\tilde{L}=\frac{2L}{\lambda_{\max}}-I$、$\lambda_{\max}\approx 2$、对称拉普拉斯、$\theta=\theta'_0=-\theta'_1$）以及底部红框中的重归一化技巧（把 $I+D^{-1/2}AD^{-1/2}$ 特征值范围 $[0,2]$ 收敛到 $\tilde{D}^{-1/2}\tilde{A}\tilde{D}^{-1/2}$ 防止多层梯度爆炸）。
+          </div>
+        </div>
+
+        <!-- 互动实验 3 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 3：GCN 对称归一化 vs 行归一化公平性实验室（P37–P38）</div>
+            <span class="figure-badge badge-lab">滑动交互</span>
+          </div>
+          <div class="lab-desc">
+            自由拖动“宅”的度数 $\tilde{d}_i$ 与“交际花”邻居的度数 $\tilde{d}_j$，直观对比直接求和、行归一化与 GCN 对称归一化的边权重差异。
+          </div>
+          <div id="lab-gcn-norm"></div>
+        </div>
+
+        <h3>9.4.4 期末必考横向对比：Spatial-based vs. Spectral-based GNN（P39）</h3>
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>对比维度</th>
+                <th>Spatial-based GNN（空间域）</th>
+                <th>Spectral-based GNN（谱域）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>理解难度</strong></td>
+                <td>直观易懂（直接定义邻居聚合）</td>
+                <td>需要图谱理论与数学公式推导理解</td>
+              </tr>
+              <tr>
+                <td><strong>消息传递方式</strong></td>
+                <td><strong>逐节点</strong>进行消息传递和融合</td>
+                <td><strong>整图</strong>进行消息传递和融合（矩阵级）</td>
+              </tr>
+              <tr>
+                <td><strong>计算复杂度随规模变化</strong></td>
+                <td>随节点数量增加会大幅增加</td>
+                <td>整图矩阵/稀疏算子下不太受单节点循环影响（注：1代特征分解本身昂贵）</td>
+              </tr>
+              <tr>
+                <td><strong>泛化范式（<span class="term" data-term="inductive-transductive">必考！</span>）</strong></td>
+                <td><strong>Inductive（归纳式任务）</strong>，可以改变图的结构、泛化到新图/新节点</td>
+                <td><strong>Transductive（直推式任务）</strong>，依赖固定图的拉普拉斯谱，图结构不可轻易改变</td>
+              </tr>
+              <tr>
+                <td><strong>代表模型</strong></td>
+                <td>NN4G、GAT、GIN</td>
+                <td>Spectral CNN、ChebNet、GCN</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: Pooling, GAE, Temporal GNN (Slides P40-P49)
+             ================================================================ -->
+        <h2 id="sec-advanced" data-toc="9.5 图池化、GAE 与时序动态图"><span class="sec-num">9.5</span> 进阶专题：图池化、图自编码器（GAE）与时序图（对应 P40–P49）</h2>
+
+        <h3>9.5.1 Graph Pooling（图池化）：把大图浓缩成小图或向量（P40–P43）</h3>
+        <p>
+          和 CNN 的池化类似，<span class="term" data-term="graph-pooling">Graph Pooling</span> 用于减少大图开销、提取全图级表示（如判断整个分子有无毒性）。因为图结构不规则，不能用固定 $2\times 2$ 窗口，主要有三类策略：
+        </p>
+        <ul>
+          <li><strong>Global Pooling（全局池化，P41）</strong>：直接对全图所有节点做 Sum / Mean / Max 读出成一个向量（一步压扁，丢失层级结构）。</li>
+          <li><strong>节点丢弃池化（TopKPooling，P42）</strong>：用可训练投影向量 $\mathbf{p}$ 给每个节点打重要性分数 $y = X\mathbf{p}/\|\mathbf{p}\|$，保留前 $K$ 个高分节点并过 Sigmoid 门控，直接丢弃其余节点——<strong>高效，但可能丢掉有用信息</strong>。</li>
+          <li><strong>节点聚集池化（<span class="term" data-term="diffpool">DiffPool</span>，P43）</strong>：不丢弃任何节点，而是学习一个可微分的软分配矩阵 $S^{(l)} \in \mathbb{R}^{n_l \times n_{l+1}}$，把多个旧节点软聚类浓缩成<strong>超节点（Super-node）</strong>：
+            $$X^{(l+1)} = {S^{(l)}}^T Z^{(l)} \in \mathbb{R}^{n_{l+1}\times d},\qquad A^{(l+1)} = {S^{(l)}}^T A^{(l)} S^{(l)} \in \mathbb{R}^{n_{l+1}\times n_{l+1}}$$
+          </li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap09/slide43_diffpool.png" alt="课件 P43 DiffPool 节点聚集池化" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P43</span>
+            <strong>DiffPool 层次化超节点凝聚</strong>：每层用软分配矩阵 $S$ 把紧密相连的子社群聚成超节点，逐层浓缩直至最后做全图分类。
+          </div>
+        </div>
+
+        <h3>9.5.2 GAE（图自编码器）及其变体 GVAE / ARGA（P44–P46）</h3>
+        <p>
+          在没有人工标签的情况下如何学习高质量节点向量？<span class="term" data-term="gae">GAE（Graph Auto-Encoder）</span>给出了极其优雅的无监督框架：
+        </p>
+        <ul>
+          <li><strong>Encoder</strong>：用 GCN 编码得到每个节点的低维嵌入 $Z = \text{GCN}(A, X)$。</li>
+          <li><strong>Decoder</strong>：直接用节点向量的<strong>内积</strong>重构邻接矩阵 $A' = \sigma(Z Z^T)$（相似度越大越可能有边）。</li>
+          <li><strong>损失函数</strong>：重构邻接矩阵 $A'$ 与原始邻接矩阵 $A$ 之间的二元交叉熵（BCE）损失。</li>
+          <li><strong>生成式扩展（P46）</strong>：<strong>GVAE</strong> 用两个 GCN 分别预测均值 $\mu$ 与方差 $\sigma$，采样得 $Z$ 再解码；<strong>ARGA</strong> 在其上引入判别器（类似 GAN 对抗正则化），对正负例成对区分。</li>
+        </ul>
+
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🔥 期末高频简答：GAE 为什么只用极简内积 $\sigma(ZZ^T)$ 当解码器，而不用复杂网络？（P45 四条满分要点） <span class="tag-badge tag-exam">高频考点</span></div>
+          <ol>
+            <li><strong>倒逼编码器学好 $Z$</strong>：GAE 的最终目的是获得高质量节点表示 $Z$；如果解码器太强大，它会不依赖 $Z$ 也能硬记住邻接矩阵 $A$，导致 $Z$ 学废。</li>
+            <li><strong>天然对称性</strong>：无向图的邻接矩阵 $A$ 是对称的，而 $Z Z^T$ 数学上天然对称。</li>
+            <li><strong>契合矩阵分解思想</strong>：本质是用低维矩阵乘积 $Z Z^T$ 逼近高维邻接矩阵 $A$，内积刚好衡量节点相似度与连边概率。</li>
+            <li><strong>无额外参数，训练更稳定</strong>：计算简单且不易过拟合。</li>
+          </ol>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap09/slide44_gae_architecture.png" alt="课件 P44 GAE 架构与公式" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P44</span>
+            <strong>GAE 完整架构与三大核心公式</strong>：GCN 编码得 $Z$ → 无参内积解码得 $A'=\sigma(ZZ^T)$ → 二元交叉熵 BCE 监督连边重构。
+          </div>
+        </div>
+
+        <h3>9.5.3 Temporal GNN（时序动态图，P47–P49）</h3>
+        <p>
+          现实中的交通车流网、社交演化网随时间不断增删节点和边。<span class="term" data-term="temporal-gnn">Temporal GNN</span> 借鉴 <strong>RNN 的序列建模思想</strong>，将图卷积按时间步依次推进：① 初始步对第 1 个时间步的图做图卷积得节点嵌入；② 递推步把该嵌入传入下一时间步的 GNN 融合。
+        </p>
+        <div class="callout callout-warn">
+          <div class="callout-title">⚠️ Temporal GNN 关键约束（课件 P48 重点标注）</div>
+          <p>
+            因为图拓扑在动态增减节点，<strong>只有相邻时刻共同存在的「重叠节点」才会继承上一时刻的嵌入</strong>，新增或消失的「非重叠节点」不参与跨时间步的历史融合！
+          </p>
+        </div>
+
+        <!-- ================================================================
+             SECTION 6: 互动自测与期末高频题 (10 题)
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="9.6 互动自测与期末高频题"><span class="sec-num">9.6</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 下列哪项最准确地概括了图数据无法直接套用标准 CNN 的根本原因？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 图数据的节点数量太少，不足以训练 CNN</button>
+              <button class="quiz-opt" data-val="B">B. 图数据必须是二维灰度图像格式</button>
+              <button class="quiz-opt" data-val="C">C. 图是非欧几里得数据，节点邻居数量不固定且没有天然顺序，强行压平会破坏拓扑结构</button>
+              <button class="quiz-opt" data-val="D">D. CNN 无法使用 ReLU 激活函数</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P3–P4！CNN 依赖规则像素网格（固定邻居数如 3×3、天然空间顺序），图结构不具备这两点，套用 CNN 是“削足适履”。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 为了让消息传递 GNN 的表达能力达到 Weisfeiler-Lehman (WL) 图同构测试的上界，GIN 必须采用哪一组设计？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. Mean（平均）聚合 + 单层感知机</button>
+              <button class="quiz-opt" data-val="B">B. Max（最大值）聚合 + 单层感知机</button>
+              <button class="quiz-opt" data-val="C">C. Mean（平均）聚合 + MLP</button>
+              <button class="quiz-opt" data-val="D">D. Sum（求和）聚合 + MLP</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P12！Mean 会丢失多重集规模，Max 会丢失重复次数，只有 Sum 能完整保留多重集结构；同时需要 MLP（而非 1 层感知机）保证单射逼近能力。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 设无向图拉普拉斯矩阵 $L = D - A$，给定图信号向量 $f$，下列关于 $Lf$ 与 $f^T L f$ 的说法<strong>正确</strong>的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. $Lf$ 是全局标量，$f^T L f$ 是局部向量</button>
+              <button class="quiz-opt" data-val="B">B. $Lf$ 度量每个节点与邻居的局部差值；$f^T L f = \frac{1}{2}\sum_{i,j}w_{ij}(f(v_i)-f(v_j))^2$ 是度量全图平滑度的非负标量</button>
+              <button class="quiz-opt" data-val="C">C. $f^T L f$ 越大说明整张图上的信号越平滑</button>
+              <button class="quiz-opt" data-val="D">D. $L$ 的特征值越大对应越低频、越平滑的信号分量</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P16–P17、P23！$f^T L f$ 是相邻节点差值平方和，值越小越平滑，特征值 $\lambda$ 越小对应低频平滑、越大对应高频振荡。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 在 GCN 的经典前向传播公式 $H^{(l+1)} = \sigma(\tilde{D}^{-\frac{1}{2}} \tilde{A} \tilde{D}^{-\frac{1}{2}} H^{(l)} W^{(l)})$ 中，$\tilde{A} = A + I$ 以及对称归一化 $\tilde{D}^{-\frac{1}{2}}\tilde{A}\tilde{D}^{-\frac{1}{2}}$ 分别解决了什么问题？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 加 $I$ 是加自环避免聚合时丢掉节点自身特征；对称归一化同时兼顾接收者与发送者度数，避免高节点度数带来数值失衡</button>
+              <button class="quiz-opt" data-val="B">B. 加 $I$ 是为了把图变成有向图；对称归一化是为了实现全图池化</button>
+              <button class="quiz-opt" data-val="C">C. 加 $I$ 是为了增大感受野到 3 跳；对称归一化是计算注意力分数</button>
+              <button class="quiz-opt" data-val="D">D. 两者只是为了让矩阵维度能和 $W^{(l)}$ 相乘</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P35–P38！纯 $AX$ 会“把自己忘了”，所以要加单位阵自环得 $\tilde{A}=A+I$；行归一化只除了自己的度，对称归一化 $1/\sqrt{\tilde{D}_{ii}\tilde{D}_{jj}}$ 同时兼顾发送者和接收者度数！</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 下列关于图池化方法 TopKPooling 与 DiffPool 的对比，说法<strong>错误</strong>的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. TopKPooling 学习可训练投影向量给每个节点打重要性分，保留前 $K$ 个节点并丢弃其余节点</button>
+              <button class="quiz-opt" data-val="B">B. DiffPool 学习软分配矩阵 $S \in \mathbb{R}^{n\times k}$，将多个节点软聚类成超节点（Super-node）</button>
+              <button class="quiz-opt" data-val="C">C. DiffPool 在池化后通过直接删掉低分节点对应的行和列来得到新邻接矩阵 $A^{(l+1)}$</button>
+              <button class="quiz-opt" data-val="D">D. 两者都是为了解决非规则图无法直接套用 CNN 固定窗口池化的难题</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P42–P43！直接丢弃节点是 TopKPooling 的做法；DiffPool 是软聚集，新特征与新邻接矩阵通过矩阵乘法 $X^{(l+1)}=S^T Z$ 和 $A^{(l+1)}=S^T A S$ 得到。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 就像 ResNet 可以轻松堆叠上百层提升视觉精度一样，GNN 也可以通过无限制堆叠图卷积层来持续提升节点分类性能。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>对应课件 P28！图网络存在著名的<strong>过平滑问题（Over-smoothing）</strong>：层数过深时，反复邻居聚合会使全图节点特征趋于一致、丧失区分度，实际通常只堆 2～3 层。</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 相比于偏向直推式（Transductive）的谱域 GNN，空间域 GNN（如 GAT、GIN）直接在局部邻居上定义聚合规则，天然更适合图结构动态变化的归纳式（Inductive）任务。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P39 原话对比表！谱域方法依赖整图拉普拉斯谱（偏向 Transductive），空间域逐节点局部消息传递（天然 Inductive）。</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 请简述谱域图卷积从第一代（Spectral CNN）→ 第二代（ChebNet）→ 第三代（GCN）的演进脉络，以及每一代分别解决了上一代的什么痛点。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>第一代 Spectral CNN</strong>：$y = U g_\theta(\Lambda) U^T x$。痛点：① 需 $O(n^3)$ 特征值分解；② 无空间局部性；③ 参数数量随节点数 $n$ 变化，无法迁移到不同大小的图。</li>
+                  <li><strong>第二代 ChebNet</strong>：把核函数参数化为 $\Lambda$ 的 $K$ 阶多项式并用切比雪夫多项式递推逼近 $y = \sum_{k=0}^K \theta'_k T_k(\tilde{L})x$。解决了：① 彻底绕开特征分解且免算矩阵高次幂；② 严格具备 $K$ 跳空间局部性；③ 参数仅 $K+1$ 个，与图规模无关。</li>
+                  <li><strong>第三代 GCN</strong>：取一阶 ChebNet（$K=1, \lambda_{\max}\approx 2, \theta=\theta'_0=-\theta'_1$）并引入重归一化技巧 $\tilde{A}=A+I$，得到 $H^{(l+1)}=\sigma(\tilde{D}^{-1/2}\tilde{A}\tilde{D}^{-1/2}H^{(l)}W^{(l)})$。进一步极简化了计算与参数量、防止多层梯度爆炸，并从空间域统一解释为“带自环的对称归一化邻居聚合”。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 在图自编码器（GAE）中，为什么解码器只用极其简单的内积 $A' = \sigma(Z Z^T)$ 重构邻接矩阵，而不设计一个更复杂的神经网络解码器？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>迫使编码器学出优质嵌入 $Z$</strong>：GAE 的核心目标是得到好的节点表示 $Z$；若解码器过强，解码器可能不依赖 $Z$ 也能直接拟合邻接矩阵 $A$。</li>
+                  <li><strong>内积物理意义契合</strong>：内积直接度量节点 $i$ 和 $j$ 的特征相似度，值越大表示连边概率越高，与邻接矩阵定义一致。</li>
+                  <li><strong>天然满足无向图对称性</strong>：无向图的邻接矩阵对称，而 $Z Z^T$ 天然是对称矩阵。</li>
+                  <li><strong>契合矩阵分解思想且训练稳定</strong>：用低维矩阵乘积逼近 $A \approx Z Z^T$，解码器无额外参数，计算高效、训练更稳。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 计算 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末计算 10</span> 已知一个 3 节点无向链状图 $v_1 - v_2 - v_3$（边为 $(1,2)$ 和 $(2,3)$），节点信号为 $f = [1,\ 3,\ 2]^T$。请写出度矩阵 $D$、邻接矩阵 $A$、拉普拉斯矩阵 $L=D-A$，并计算局部差分 $Lf$ 与全局平滑度 $f^T L f$。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准计算过程与采分点</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>写出 $D, A, L$</strong>：
+                    $D = \begin{bmatrix}1&0&0\\0&2&0\\0&0&1\end{bmatrix},\quad
+                    A = \begin{bmatrix}0&1&0\\1&0&1\\0&1&0\end{bmatrix},\quad
+                    L = D - A = \begin{bmatrix}1&-1&0\\-1&2&-1\\0&-1&1\end{bmatrix}$。
+                  </li>
+                  <li><strong>计算局部差分 $Lf$</strong>：
+                    $Lf = \begin{bmatrix}1\cdot 1 - 1\cdot 3\\ -1\cdot 1 + 2\cdot 3 - 1\cdot 2\\ -1\cdot 3 + 1\cdot 2\end{bmatrix} = \begin{bmatrix}-2\\ 3\\ -1\end{bmatrix}$。
+                  </li>
+                  <li><strong>计算全局平滑度 $f^T L f$</strong>：
+                    $f^T L f = 1\cdot(-2) + 3\cdot 3 + 2\cdot(-1) = -2 + 9 - 2 = \mathbf{5}$。
+                    （边差平方和验算：$(1-3)^2 + (3-2)^2 = 4 + 1 = \mathbf{5}$，完全一致！）
+                  </li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap07.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 7 Fine-tuning 与 Prompt</a>
+          <a href="chap10.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;border-color:var(--primary);color:var(--primary);">下一章：Chap 10 可解释性、压缩性与安全性 →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap09-10-widgets.js"></script>
+</body>
+</html>

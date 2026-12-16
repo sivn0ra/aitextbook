@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 13 半监督学习 · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap13" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第十三章 · 少标签范式收官之作 · 对应原课件 32 页</div>
+          <h1 class="chapter-title">Chap 13：半监督学习（一致性正则、伪标签与图平滑）</h1>
+          <p class="chapter-subtitle">
+            当手头只有少量昂贵的人工标注样本 $R$，却坐拥海量免费无标签数据 $U$（$U \gg R$）时，如何把无标签数据的分布形状转化为精准的分类边界？本章系统拆解半监督学习的三大基本假设与三大核心流派：一致性正则化（π-Model → Temporal Ensembling → Mean Teacher）、伪标签与熵最小化（含 GTA-Seg 助教防噪），以及流形平滑与图拉普拉斯正则化。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 28 分钟 · 速通约 7 分钟</span>
+            <span class="meta-chip">🧪 内置 2 个交互实验 + 8 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末高频核心章（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇背景铺垫，仅保留<strong>三大基本假设、一致性正则演进、Hard vs Soft 伪标签、熵最小化与图平滑公式、GTA-Seg 隔离机理及自测题</strong>。
+        </div>
+
+        <!-- 全章 5 分钟核心骨架 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 三大基本假设</h4>
+              <p><strong>平滑假设</strong>（近邻同标）、<strong>聚类假设</strong>（边界穿低密度区）、<strong>流形假设</strong>（沿低维流形局部邻域同标）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. 一致性正则演进</h4>
+              <p><strong>π-Model</strong> 双前向不稳定 → <strong>TE</strong> 对预测做 EMA（治标/慢） → <strong>Mean Teacher</strong> 每步对<strong>权重做 EMA</strong>（治本/高频稳）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. Hard vs Soft 伪标签</h4>
+              <p>神经网络自训练分类<strong>必须用 Hard Label</strong>；用 Soft Label 时目标等于当前输出，梯度为 0 彻底无效！</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. 熵最小化正则</h4>
+              <p>最小化 $E(y^u)=-\sum y_m^u\ln y_m^u$ 逼迫无标签预测尖锐自信（$E\to 0$），避免决策边界切过高密度簇。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. 防低质量伪标签</h4>
+              <p>CNN+Transformer 互学习、AEL 类别置信度库均衡、<strong>GTA-Seg</strong> 用助教隔离噪声（仅 EMA 传特征提取器给 Student）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. 图平滑正则化</h4>
+              <p>用高斯核+KNN 构图，将图平滑度 $S=\frac{1}{2}\sum w_{i,j}(y^i-y^j)^2=\mathbf{y}^T L\mathbf{y}$ 作为正则项加入总损失（越小越平滑）。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: 半监督动机与三大基本假设 (Slides P1-P5)
+             ================================================================ -->
+        <h2 id="sec-assumptions" data-toc="13.1 半监督动机与三大假设"><span class="sec-num">13.1</span> 为什么无标签数据能帮忙？三大基本假设（对应 P1–P5）</h2>
+
+        <div class="deep-only">
+          <p>
+            在现实医疗影像、自动驾驶或语音识别中，<strong>收集数据极其容易，但请专家逐张打标签极其昂贵</strong>。于是我们面临<span class="term" data-term="semi-supervised-learning">半监督学习（Semi-Supervised Learning）</span>的标准设定：手头只有极少量有标签数据 $\{(x^r, \hat{y}^r)\}_{r=1}^{R}$，以及数量大得多的无标签数据 $\{x^u\}_{u=R}^{R+U}$（通常 $U \gg R$）。
+          </p>
+          <p>
+            我们人类在生活中其实天天都在做半监督学习：老师只指着几张猫狗照片教过你名字，之后你在街上看过成千上万只没人给你贴标签的猫和狗，你对“猫长什么样、狗长什么样”的边界就越认越准！
+          </p>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap13/slide03_why_ssl_helps.png" alt="课件 P3 为什么无标签数据分布能帮助确定决策边界" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P3</span>
+            <strong>无标签数据的隐藏线索</strong>：左图只有 1 个蓝点（猫）和 1 个橙点（狗），红线竖着画还是斜着画完全猜不出（Who knows?）；右图把大量无标签白圆点铺上去后，两个天然簇跃然纸上——决策边界瞬间明朗，必须从两团之间的空白缝隙切过去！
+          </div>
+        </div>
+
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">📌 期末必背：半监督学习生效的三大基本假设（对应课件 P4） <span class="tag-badge tag-exam">高频简答</span></div>
+          <ol style="margin:6px 0 0;">
+            <li><strong><span class="term" data-term="smoothness-assumption">平滑假设（Smoothness Assumption）</span></strong>：在特征空间中彼此非常相近的样本之间，应当具有相似的标签。</li>
+            <li><strong><span class="term" data-term="cluster-assumption">聚类 / 集群假设（Cluster Assumption）</span></strong>：位于同一个高密度集群中的样本应该具有相同的类标签；最优决策边界应当穿过样本稀疏的<strong>低密度区域</strong>，将周围的高密度数据点集群分成不连续的区域。</li>
+            <li><strong>流形假设（Manifold Assumption）</strong>：高维数据实际嵌入在低维流形中，位于流形同一局部邻域内的样本应具有相似的类标签。</li>
+          </ol>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: 支柱一 一致性正则化 (Slides P6-P13)
+             ================================================================ -->
+        <h2 id="sec-consistency" data-toc="13.2 一致性正则化与 Mean Teacher"><span class="sec-num">13.2</span> 支柱一：一致性正则化（π-Model → Temporal Ensembling → Mean Teacher，对应 P6–P13）</h2>
+
+        <p>
+          <span class="term" data-term="consistency-regularization">一致性正则化（Consistency Regularization）</span> 的直觉直接脱胎于平滑假设：<strong>把同一张无标签图片轻轻晃一下（随机数据增强、加噪声或随机 Dropout），它本质上还是同一只猫，模型的预测输出不该剧烈摇摆！</strong>因此总损失由两部分拼成：
+          $$\mathcal{L} = \underbrace{\mathcal{L}_s}_{\text{仅对有标签样本算交叉熵}} + w(t)\cdot \underbrace{\mathcal{L}_u}_{\text{对所有样本算扰动前后预测的 MSE}}$$
+        </p>
+
+        <h3>13.2.1 经典演进三部曲：如何造出“又快又稳”的一致性目标？</h3>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap13/slide06_pi_vs_te.png" alt="课件 P6 π-Model 与 Temporal Ensembling 架构对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P6</span>
+            <strong>第一代 <span class="term" data-term="pi-model">$\pi$-Model</span> vs 第二代 <span class="term" data-term="temporal-ensembling">Temporal Ensembling</span>（2017 ICLR）</strong>：
+            $\pi$-Model 把同一批次做两次独立增强+Dropout 前向传播得 $z_i, \tilde{z}_i$ 再算 MSE——<strong>需要两次前向（慢），且两个目标都在剧烈抖动（不稳）</strong>。Temporal Ensembling 改为每个样本只做<strong>一次前向</strong>，拿当前预测 $z_i$ 和历史预测的指数移动平均（EMA）做比较，更快更稳！
+          </div>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：指数移动平均（EMA）——从预测平均到权重平均（对应课件 P8–P11）</span>
+            <span class="tag-badge tag-exam">必考对比</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一字之差，天壤之别！</strong>Temporal Ensembling 对每个样本的<strong>历史预测输出 $z^t$</strong> 做 EMA；而 <strong><span class="term" data-term="mean-teacher">Mean Teacher</span>（2017 NIPS）</strong> 直接对学生网络的<strong>模型参数权重 $\theta^t$</strong> 做 EMA，诞生出极其稳定的教师模型 $\theta'$！
+          </div>
+          <div class="formula-math">
+            $$\text{Temporal Ensembling（预测 EMA，每 Epoch 更新一次）：}\quad Z^t = \beta Z^{t-1} + (1 - \beta)\,z^t,\quad \hat{Z}^t = \frac{Z^t}{1 - \beta^t}$$
+            $$\text{Mean Teacher（权重 EMA，每 Step 更新一次）：}\quad (\theta')^t = \beta (\theta')^{t-1} + (1 - \beta)\,\theta^t$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$\beta$ 越接近 1（如 0.99）</strong>：历史平均权重越大，更新越慢，目标越<strong>稳定平滑</strong></div>
+            <div class="symbol-item"><strong>$\beta$ 越小（如 0.5）</strong>：越依赖当前观测，更新越快，但<strong>波动剧烈</strong></div>
+            <div class="symbol-item"><strong>偏差修正 $1-\beta^t$（P8）</strong>：因初始 $Z^0=0$ 导致前几轮整体偏小，除以 $1-\beta^t$ 拉回无偏尺度</div>
+            <div class="symbol-item"><strong>Teacher 不收梯度（P10）</strong>：Teacher 前向套在 <code>with torch.no_grad():</code> 中，仅通过 EMA 温柔吸收学生参数！</div>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap13/slide09_mean_teacher.png" alt="课件 P9 Mean Teacher 师生架构与双损失流" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P9</span>
+            <strong>Mean Teacher 完整数据流</strong>：同一输入施加不同噪声 $\eta, \eta'$ 分别送入 Student（$\theta$）和 Teacher（$\theta'$）；有标签样本算左侧 Classification Cost，全部样本算右侧 Consistency Cost；反向传播只更新 Student 的 $\theta$，随后立即用 EMA 平滑更新 Teacher 的 $\theta'$。
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap13/slide11_mt_vs_te_car.png" alt="课件 P11 Mean Teacher 与 Temporal Ensembling 开车类比对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P11</span>
+            <strong>封神级直观理解（开车类比）</strong>：权重 $\theta$ 相当于<strong>方向盘角度 + 油门深度（内部状态）</strong>，预测输出相当于<strong>汽车在地面留下的实时轨迹</strong>。Temporal Ensembling 只把过去 10 秒歪歪扭扭的车辙轨迹取平均（且每 Epoch 才更新一次，低频且占全量预测内存），<strong>平均值仍可能被带偏，治标不治本</strong>；Mean Teacher 每个 Step 直接平滑方向盘和油门，车自然开得又直又稳，<strong>治本！</strong>
+          </div>
+        </div>
+
+        <!-- 互动实验 1 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：一致性正则演进实验室（π-Model vs TE vs Mean Teacher）</div>
+            <span class="figure-badge badge-lab">模式切换 + β 滑块</span>
+          </div>
+          <div class="lab-desc">
+            切换三种经典方法，拖动 EMA 平滑系数 $\beta$，亲眼对比：$\pi$-Model 的剧烈双抖动、Temporal Ensembling 的“每 Epoch 阶梯滞后”，以及 Mean Teacher 的“高频平滑追踪”！
+          </div>
+          <div id="lab-consistency-ema"></div>
+        </div>
+
+        <h3>13.2.2 一致性正则的前沿拓展：从输入扰动到隐空间与上下文（对应 P12–P13）</h3>
+        <ul>
+          <li><strong>2020 CVPR（CCT，交叉一致性训练，P12）</strong>：不再局限于在原始输入图像上加增强，而是把<strong>多种随机扰动直接加在编码器输出的 Latent Code 上</strong>，喂给 $K$ 个辅助解码器（Aux Decoder $1\dots K$），强迫它们的分割结果与主解码器保持一致！</li>
+          <li><strong>2021 CVPR（CAC，上下文感知一致性，P13）</strong>：对同一张街景图裁剪出两个有重叠区域 $x_o$、但周围背景不同的窗口 $x_{u1}, x_{u2}$，强制同一物体（重叠区域）在不同上下文背景下的像素级特征表示保持一致（结合像素对比损失）。</li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap13/slide12_cct_latent_perturb.png" alt="课件 P12 2020 CVPR 在 latent code 上施加扰动的一致性正则" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P12</span>
+            <strong>隐空间扰动一致性（CCT）</strong>：有标签样本仅走共享 Encoder + Main Decoder 算监督损失；无标签样本经 Encoder 提取隐特征后施加特征级扰动，驱动多个 Aux Decoder 输出与 Main Decoder 对齐。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: 支柱二 伪标签、熵最小化与防噪 (Slides P14-P23)
+             ================================================================ -->
+        <h2 id="sec-pseudo" data-toc="13.3 伪标签、熵最小化与 GTA-Seg"><span class="sec-num">13.3</span> 支柱二：伪标签、熵最小化与低质量伪标签治理（对应 P14–P23）</h2>
+
+        <h3>13.3.1 伪标签流程与必考陷阱：为什么必须用 Hard Label？（对应 P15–P16）</h3>
+        <p>
+          <span class="term" data-term="pseudo-labeling">伪标签（Pseudo-Labeling / Self-Training）</span> 思路极其直观：① 先用有标签数据训出初始模型 $f^*$；② 用 $f^*$ 预测无标签数据得到 $(x^u, y^u)$；③ 挑选置信度高（或加权）的样本连同伪标签一起并入有标签集；④ 重新训练模型并反复循环！
+        </p>
+
+        <div class="callout callout-warn exam-highlight">
+          <div class="callout-title">⚠️ 课件 P15–P16 两大超高频必考陷阱！ <span class="tag-badge tag-exam">极易出选择/简答</span></div>
+          <ul>
+            <li><strong>陷阱 1：为什么伪标签通常只适合分类，很难直接用于回归（Regression）？</strong><br>
+              在回归任务里，模型对 $x^u$ 预测出实数 $f^*(x^u)$，如果直接把 $f^*(x^u)$ 当新标签喂回同一个模型，预测值减去标签值严格等于 $0$，损失和梯度恒为 $0$，模型什么新东西都学不到！</li>
+            <li><strong>陷阱 2：分类神经网络里，为什么必须用 Hard Label（`[1, 0]`）而不能用 Soft Label（`[0.7, 0.3]`）？</strong><br>
+              假设当前网络 $\theta^*$ 对某无标签图输出 <code>70% Class 1, 30% Class 2</code>。如果用 <strong>Soft Label <code>[0.7, 0.3]</code></strong> 当目标，它跟网络当前输出一模一样，交叉熵梯度为 0（<strong>Doesn't work!</strong>）；而把它锐化成 <strong>Hard Label <code>[1, 0]</code></strong>（背后的信念正是聚类假设：<em>“既然它看起来像类 1，那它就应该是纯粹的类 1！”</em>），就能把模型的预测概率进一步推向 100%，将决策边界推离密集簇！</li>
+          </ul>
+        </div>
+
+        <h3>13.3.2 熵最小化正则（Entropy-based Regularization，对应 P17）</h3>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 2：熵最小化正则（连续软版本的 Hard 伪标签，对应课件 P17）</span>
+            <span class="tag-badge tag-exam">必考计算</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：不一定要粗暴地硬改成 One-Hot，我们可以在损失函数里直接加上无标签预测分布的<strong>信息熵 $E(y^u)$</strong> 作为惩罚！信息熵越小说明模型越果断自信（某类接近 1、其余接近 0，<strong>Good!</strong>）；信息熵越大说明模型举棋不定（五类全 20%，<strong>Bad!</strong>），会被狠狠扣分！
+          </div>
+          <div class="formula-math">
+            $$E(y^u) = -\sum_{m=1}^{M} y_m^u \ln y_m^u$$
+            $$\mathcal{L} = \underbrace{\sum_{x^r} C(y^r, \hat{y}^r)}_{\text{有标签数据监督损失}} + \lambda \underbrace{\sum_{x^u} E(y^u)}_{\text{无标签数据熵最小化正则}}$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>极端自信（One-Hot）</strong>：$y^u=[1,0,0,0,0] \implies E(y^u) = \mathbf{0}$（最小熵，完美！）</div>
+            <div class="symbol-item"><strong>极端迷茫（5 类均匀）</strong>：$y^u=[0.2,0.2,0.2,0.2,0.2] \implies E(y^u) = -5\times \frac{1}{5}\ln\frac{1}{5} = \mathbf{\ln 5 \approx 1.609}$（最大熵，极差！）</div>
+            <div class="symbol-item"><strong>与聚类假设的联系</strong>：<span class="term" data-term="entropy-minimization">熵最小化</span>逼迫模型拒绝在数据密集区输出模糊概率，迫使决策边界自动躲进低密度缝隙！</div>
+          </div>
+        </div>
+
+        <!-- 互动实验 2 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：伪标签（Hard vs Soft）阈值与熵最小化计算器</div>
+            <span class="figure-badge badge-lab">预设 + 双滑块</span>
+          </div>
+          <div class="lab-desc">
+            一键体验课件 P16 案例 <code>[0.70, 0.30]</code>、高置信尖峰与均匀迷茫分布，实时观察香农熵 $E(y^u)$、Hard/Soft 标签对比，以及置信度阈值 $\tau$ 如何过滤低质量伪标签！
+          </div>
+          <div id="lab-pseudo-entropy"></div>
+        </div>
+
+        <h3>13.3.3 伪标签的头号克星：低质量伪标签与前沿破局（对应 P18–P23）</h3>
+        <p>
+          伪标签最大的风险在于<strong><span class="term" data-term="confirmation-bias">确认偏差（Confirmation Bias）</span></strong>：如果老师一开始就教错了（生成了低质量错误伪标签），学生还把它当圣旨死记硬背，模型就会越学越偏！课件 P18–P23 总结了医学与视觉分割领域的四大前沿治理方案：
+        </p>
+        <ul>
+          <li><strong>① 跨架构互学习（2022 MIDL，P18）</strong>：同时训练一个 <strong>UNet（CNN）</strong> 和一个 <strong>Swin-UNet（Transformer）</strong>，两者的无标签预测结果通过 Stop-Gradient <strong>互为伪标签</strong>——CNN 擅长局部纹理、Transformer 擅长全局语义，互相纠偏！</li>
+          <li><strong>② 图像块级渐进丢弃（2022 MIA，P19）</strong>：拆成图像块输入，利用类别门控渐进式丢弃“高响应区域”，迫使网络关注完整目标而非只盯局部易识别点，产出多层高质量伪监督。</li>
+          <li><strong>③ 自适应均衡学习 AEL（2021，P20）</strong>：维护类别级置信度库定期计算每类 IoU，动态加强弱势难类的 <strong>Adaptive Copy-Paste / CutMix</strong> 数据增强与损失加权采样，防止强势类垄断伪标签！</li>
+          <li><strong>④ 温和助教 <span class="term" data-term="gta-seg">GTA-Seg</span>（2023，P21–P23 重点精讲）</strong>：在传统 Mean Teacher 中，带噪伪标签直接用来算 Student 的交叉熵，会污染 Student 的<strong>掩膜预测头（Predictor）</strong>。GTA-Seg 在 Teacher 与 Student 之间插入一名<strong>“助教（Gentle Teaching Assistant, TA）”</strong>充当防火墙！</li>
+        </ul>
+
+        <!-- 自绘高清矢量图：GTA-Seg 助教防火墙机制 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 215" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="a13" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+              </defs>
+              <!-- Teacher -->
+              <rect x="20" y="24" width="215" height="76" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+              <text x="127" y="48" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">① Teacher（教师模型）</text>
+              <text x="127" y="68" text-anchor="middle" font-size="11" fill="#1e40af">不收梯度，为无标签图</text>
+              <text x="127" y="85" text-anchor="middle" font-size="11" fill="#1e40af">生成带噪 Pseudo Label</text>
+
+              <!-- TA -->
+              <rect x="302" y="24" width="225" height="76" rx="10" fill="#ffedd5" stroke="#ea580c" stroke-width="1.8"/>
+              <text x="414" y="48" text-anchor="middle" font-size="13" font-weight="800" fill="#9a3412">② Teaching Assistant（助教）</text>
+              <text x="414" y="68" text-anchor="middle" font-size="11" fill="#c2410c">直接用伪标签训练（替学生挡噪！）</text>
+              <text x="414" y="85" text-anchor="middle" font-size="11" fill="#c2410c">包含特征提取器 + 预测头</text>
+
+              <!-- Student -->
+              <rect x="590" y="24" width="210" height="76" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+              <text x="695" y="48" text-anchor="middle" font-size="13" font-weight="800" fill="#166534">③ Student（学生模型）</text>
+              <text x="695" y="68" text-anchor="middle" font-size="11" fill="#15803d">仅用干净真实标签训练</text>
+              <text x="695" y="85" text-anchor="middle" font-size="11" fill="#15803d">预测头免受伪标签污染！</text>
+
+              <!-- Arrows -->
+              <line x1="235" y1="62" x2="296" y2="62" stroke="#475569" stroke-width="2" marker-end="url(#a13)"/>
+              <text x="266" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ea580c">伪标签</text>
+
+              <line x1="527" y1="62" x2="584" y2="62" stroke="#0d9488" stroke-width="2.2" marker-end="url(#a13)"/>
+              <text x="556" y="48" text-anchor="middle" font-size="10" font-weight="800" fill="#0d9488">只传特征提取器</text>
+              <text x="556" y="80" text-anchor="middle" font-size="10" font-weight="700" fill="#0d9488">(EMA 温柔传递)</text>
+
+              <!-- Bottom return EMA loop -->
+              <path d="M 695 100 L 695 162 L 127 162 L 127 106" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#a13)"/>
+              <rect x="276" y="144" width="272" height="34" rx="8" fill="var(--bg-elevated)" stroke="#2563eb"/>
+              <text x="412" y="165" text-anchor="middle" font-size="11.5" font-weight="800" fill="#2563eb">全部参数通过 EMA 回哺更新 Teacher（闭环）</text>
+
+              <text x="412" y="202" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">精髓：助教吸收无标签表征知识并替学生抗噪 → 仅特征层知识传给学生 → 学生预测头始终只学 100% 干净真值！</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘机理图</span>
+            <strong>GTA-Seg 三角色防噪防火墙（对应课件 P22–P23）</strong>：彻底打破“低质量伪标签直接污染学生预测头”的死循环。
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap13/slide22_gta_seg.png" alt="课件 P22 GTA-Seg 原论文架构图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P22</span>
+            <strong>2023 GTA-Seg 原图架构</strong>：对应课件 P23 代码的 3 步闭环——① Teacher 产伪标签给 TA 训；② TA 仅把 Feature Extractor $\theta_f^{\text{gta}}$ 经 EMA 传给 Student 的 $\theta_f^{\text{student}}$；③ Student 仅在有标签数据上算 Cross-Entropy 更新全部参数，再经 EMA 更新 Teacher！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: 支柱三 流形平滑假设与基于图的方法 (Slides P24-P32)
+             ================================================================ -->
+        <h2 id="sec-graph" data-toc="13.4 流形平滑与图正则化"><span class="sec-num">13.4</span> 支柱三：流形平滑假设与基于图的方法（对应 P24–P32）</h2>
+
+        <h3>13.4.1 精确版平滑假设：不是直线近，而是“沿高密度路径相连”！（对应 P25–P27）</h3>
+        <p>
+          真实数据分布是不均匀的。仅仅因为两个点直线欧氏距离近，并不代表它们属于同一类；<strong>只有当 $x^1$ 和 $x^2$ 在高密度区域里通过一连串无标签样本（“垫脚石” stepping stones）间接相连时，它们才应该共享同一标签！</strong>（课件 P26 经典漫画：两张人脸看起来不太像，但中间摆上一排渐变的过渡照片作为垫脚石，它们就在同一条流形上！）
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap13/slide25_pinwheel_manifold.png" alt="课件 P25 旋转风车流形高密度路径示意图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P25</span>
+            <strong>旋转风车（Pinwheel）流形直觉</strong>：虽然 $x^2$ 与 $x^3$ 的直线距离甚至比 $x^1$ 到 $x^2$ 更近，但 $x^2$ 和 $x^3$ 之间横亘着低密度真空裂谷（不同类）；而 $x^1$ 和 $x^2$ 沿着同一条高密度风车叶片相连，因此属于同一类！
+          </div>
+        </div>
+
+        <p class="deep-only">
+          最朴素的实现叫 <strong>Cluster and then Label（先聚类后打标，P27）</strong>：把所有样本聚成若干簇，每个簇看里面已有标签占多数的是哪一类，就把整个簇全标成那一类——但这种方法极度依赖前期聚类质量。更通用、更数学优雅的方案是<strong>基于图的方法（Graph-based Approach）</strong>！
+        </p>
+
+        <h3>13.4.2 构图、图标签传播与图拉普拉斯平滑正则（对应 P28–P32）</h3>
+        <p>
+          如何用计算机判断 $x^i$ 和 $x^j$ 是否存在“高密度路径”？答案是<strong>把所有有/无标签样本构造成一张加权图</strong>（网页超链接、论文引文天然就是图；一般数据则需人工构图，P29）：
+        </p>
+        <ol>
+          <li><strong>定义相似度（高斯径向基核 RBF）</strong>：$s(x^i, x^j) = \exp\!\big(-\gamma \|x^i - x^j\|_2^2\big)$（距离越近越接近 1，越远指数衰减至 0）。</li>
+          <li><strong>选择连边策略</strong>：只连 <strong>K 近邻（KNN）</strong> 或 <strong>$\varepsilon$-邻域</strong> 内的点（防止跨过低密度真空误连！），边权 $w_{i,j}$ 正比于相似度 $s(x^i, x^j)$。</li>
+          <li><strong><span class="term" data-term="label-propagation">图标签传播（Label Propagation）</span></strong>：已知标签像墨水一样顺着粗边（高密度路径）不断向无标签邻居扩散，甚至能把纠缠在一起的“双月牙”完美分开（P30）！</li>
+        </ol>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 3：图平滑度指标 $S$ 与图正则化神经网络（对应课件 P31–P32）</span>
+            <span class="tag-badge tag-exam">必考手算大题</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：用 $S$ 衡量整张图上（包含全部有标签与无标签样本）预测标签的变化剧烈程度——<strong>相连边权 $w_{i,j}$ 越大的两个节点，如果模型给了不同标签（$y^i \neq y^j$），$S$ 就会飙升被重罚！$S$ 越小表示越平滑！</strong>它完美复用 Chap 11 的图拉普拉斯矩阵 $L = D - W$！
+          </div>
+          <div class="formula-math">
+            $$S = \frac{1}{2}\sum_{i,j} w_{i,j}\,(y^i - y^j)^2 = \mathbf{y}^T L \mathbf{y}$$
+            $$\mathcal{L}_{\text{total}} = \underbrace{\sum_{x^r} C(y^r, \hat{y}^r)}_{\text{有标签样本监督损失}} + \lambda \underbrace{S}_{\text{全图平滑正则项（可作用于输出或隐藏层特征）}}$$
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：课件 P31 原题 4 节点图平滑度 $S$ 精确手算（考试常考原题！）</summary>
+            <div class="worked-body">
+              <p>如图（下方原课件 P31），4 个节点 $x^1,x^2,x^3,x^4$ 之间共有 4 条无向边：
+                $w_{1,2}=2,\ w_{1,3}=3,\ w_{2,3}=1,\ w_{3,4}=1$（注意无向图在双重求和 $\sum_{i,j}$ 中每条边被正反算两次，乘以 $\frac{1}{2}$ 后恰好等于<strong>每条无向边只算一次</strong>！）。</p>
+              <ol>
+                <li><strong>左图方案</strong>：$y^1=1,\ y^2=1,\ y^3=1,\ y^4=0$：
+                  仅边 $(x^3, x^4)$ 两端标签不同（差为 $1-0=1$），其余三条边差均为 $0$！
+                  $$S_{\text{左}} = w_{3,4}(1-0)^2 = 1\times 1 = \mathbf{1}\quad (\text{注：若按课件将 } \tfrac{1}{2} \text{ 再乘单次边权则写作 } \mathbf{0.5}\text{，比值完全一致！})$$
+                </li>
+                <li><strong>右图方案</strong>：$y^1=0,\ y^2=1,\ y^3=1,\ y^4=0$：
+                  此时标签不同的边有 $(x^1,x^2)$ 权 $2$、$(x^1,x^3)$ 权 $3$、$(x^3,x^4)$ 权 $1$，总权重和 $= 2+3+1=6$！
+                  $$S_{\text{右}} = \mathbf{6}\quad (\text{课件同口径记为 } \tfrac{1}{2}\times 6 = \mathbf{3})$$
+                </li>
+              </ol>
+              <p style="margin:0;color:var(--teal);"><strong>结论</strong>：$S_{\text{左}} \ll S_{\text{右}}$，因为左图没有切断权重高达 2 和 3 的强连接边，所以左图的标签分配平滑得多！<strong>（提醒：考试算 $S$ 时务必看清题目对对称矩阵双重求和还是无向边单次求和的约定，并把展开项写清楚稳拿满分！）</strong></p>
+            </div>
+          </details>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap13/slide31_graph_smoothness.png" alt="课件 P31 四节点图平滑度 S=0.5 vs S=3 对比计算" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P31</span>
+            <strong>图平滑度 $S$ 直观对比</strong>：左图顺着高权重边 $(2, 3)$ 给 $x^1, x^2, x^3$ 赋相同标签 $1$，只在弱边 $(1)$ 处切开 $x^4=0$，平滑代价极小（$S=0.5$）；右图强行把 $x^1$ 标成 $0$，切断了权重为 $2$ 和 $3$ 的粗边，代价暴涨 6 倍（$S=3$）！
+          </div>
+        </div>
+
+        <!-- 三大半监督流派期末总对照表 -->
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>半监督支柱</th>
+                <th>核心依赖假设</th>
+                <th>代表方法</th>
+                <th>核心优势与主要风险</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>① 一致性正则化</strong></td>
+                <td>平滑假设（扰动不变性）</td>
+                <td>$\pi$-Model, Temporal Ensembling, <strong>Mean Teacher</strong>, CCT, CAC</td>
+                <td>训练稳健、端到端易集成；依赖合适的数据/特征扰动设计</td>
+              </tr>
+              <tr>
+                <td><strong>② 伪标签与熵最小化</strong></td>
+                <td>聚类假设（低密度分离）</td>
+                <td>Self-Training (Hard Label), <strong>Entropy Reg</strong>, AEL, <strong>GTA-Seg</strong></td>
+                <td>实现简单、通用性强；易受<strong>低质量伪标签（确认偏差）</strong>污染</td>
+              </tr>
+              <tr>
+                <td><strong>③ 流形平滑与图方法</strong></td>
+                <td>流形假设（高密度路径）</td>
+                <td>Cluster-then-Label, Label Propagation, <strong>Graph Laplacian Reg ($\mathbf{y}^T L\mathbf{y}$)</strong></td>
+                <td>能完美沿弯曲流形传递标签；构图质量与大规模 $O(N^2)$ 构图开销是瓶颈</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: 互动自测与期末高频简答 (10 题)
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="13.5 互动自测与期末高频题"><span class="sec-num">13.5</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 根据半监督学习的“聚类/集群假设（Cluster Assumption）”，最优分类决策边界应该位于？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 数据点最密集的高密度中心区域</button>
+              <button class="quiz-opt" data-val="B">B. 样本稀疏的低密度区域，将周围高密度数据点集群分成不连续的区域</button>
+              <button class="quiz-opt" data-val="C">C. 穿过所有有标签样本的连线</button>
+              <button class="quiz-opt" data-val="D">D. 距离所有无标签样本无限远处</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P4！位于同一高密度集群的样本应具相同标签，因此决策边界必须穿过低密度区域（Low-Density Separation）。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 相比 Temporal Ensembling，Mean Teacher 最核心的架构改进是什么？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 把 MSE 损失换成了 InfoNCE 损失</button>
+              <button class="quiz-opt" data-val="B">B. 去掉了 EMA 平滑机制，改用两次独立前向传播</button>
+              <button class="quiz-opt" data-val="C">C. 不再对样本历史预测输出做 EMA（每 Epoch 更新），而是每个训练 Step 直接对学生网络的权重参数做 EMA 得到教师模型</button>
+              <button class="quiz-opt" data-val="D">D. 用梯度下降同时更新 Student 和 Teacher</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P9–P11！Mean Teacher 对权重 $\theta$ 做高频（每 Step）EMA 更新 Teacher $\theta'$，无需存储全量历史预测表且对大数据集响应极快，像稳住方向盘一样“治本”。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 在神经网络的分类伪标签自训练（Self-Training）中，如果某无标签样本被当前模型预测为 <code>[0.7, 0.3]</code>，为什么不能直接拿 Soft Label <code>[0.7, 0.3]</code> 当新目标继续训练该网络？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 因为目标与网络当前输出完全一致，产生的梯度为 0，参数几乎不会更新（Doesn't work）</button>
+              <button class="quiz-opt" data-val="B">B. 因为 Soft Label 无法计算交叉熵</button>
+              <button class="quiz-opt" data-val="C">C. 因为 Soft Label 会导致信息熵直接变成 0</button>
+              <button class="quiz-opt" data-val="D">D. 因为神经网络的输出层只能接收整数</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P16！拿网络自己的概率预测当 Soft Target 会导致预测等于目标、损失取极小、梯度为 0；必须转成 Hard Label <code>[1, 0]</code> 才能推动置信度升高与边界移动。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 在 2023 年 GTA-Seg（Gentle Teaching Assistant）半监督分割框架中，如何保护 Student 模型的掩膜预测器免受低质量伪标签的直接污染？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 完全放弃所有无标签数据</button>
+              <button class="quiz-opt" data-val="B">B. 让 Teacher 直接用伪标签反向传播更新 Student 的预测头</button>
+              <button class="quiz-opt" data-val="C">C. 把伪标签全部随机打乱</button>
+              <button class="quiz-opt" data-val="D">D. 先让助教（TA）学习带噪伪标签，仅把 TA 的特征提取器权重经 EMA 传给 Student，Student 仅用真实标签训练全部参数</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P22–P23！助教 TA 当防火墙吸收伪标签中的表征知识与噪声，只把“特征提取器”权重温柔 EMA 传给 Student，保证 Student 的预测头只看干净的 Ground Truth！</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 在基于图的半监督方法（课件 P29–P32）中，衡量全图标签平滑度的公式 $S = \frac{1}{2}\sum_{i,j} w_{i,j}(y^i - y^j)^2 = \mathbf{y}^T L\mathbf{y}$ 具有什么性质？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. $S$ 越大说明相连近邻的标签越一致、越平滑</button>
+              <button class="quiz-opt" data-val="B">B. $S$ 越小说明高权重相连的节点越倾向于拥有相同标签，标签分布越平滑</button>
+              <button class="quiz-opt" data-val="C">C. $S$ 只在有标签样本上计算，不包含无标签样本</button>
+              <button class="quiz-opt" data-val="D">D. 边权 $w_{i,j}$ 必须全部相等且等于 1</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P31！$S$ 越小越平滑（Smaller means smoother），且涵盖全部有标签和无标签数据（For all data, no matter labelled or not）。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 在指数移动平均公式 $Z^t = \beta Z^{t-1} + (1-\beta)z^t$ 中，$\beta$ 越接近 1，历史平均的影响越大，目标更新越慢但也越稳定。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P8 原文结论：$\beta$ 越接近 1 越稳越慢，$\beta$ 越小越依赖当前观测、更新快但波动大。</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 根据流形平滑假设，只要两个样本在原始高维空间中的直线欧氏距离很近，即便它们之间隔着低密度真空带，也一定拥有相同的类别标签。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>对应课件 P25（Pinwheel 旋转风车图）！必须是在高密度区域内<strong>通过高密度路径相连</strong>的两个样本才具有相同标签；隔着低密度真空裂谷的 $x^2$ 与 $x^3$ 即使直线距离很近也属于不同类别。</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 请对比一致性正则化三大经典模型：$\pi$-Model、Temporal Ensembling 与 Mean Teacher 的核心思想、更新频率及优缺点。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>$\pi$-Model</strong>：对同一输入做两次独立随机增强和 Dropout 得到 $z_1, z_2$，最小化 $\text{MSE}(z_1, z_2)$。缺点：每次需两次前向传播速度慢，且直接拿瞬时带噪输出互比极不稳定。</li>
+                  <li><strong>Temporal Ensembling</strong>：每轮仅一次前向，维护所有样本历史预测的 EMA 表 $Z^t = \beta Z^{t-1} + (1-\beta)z^t$（加偏差修正）作目标。优点：更快更稳；缺点：需存全样本预测表占内存，且每 Epoch 才更新一次（低频更新），大数据集上滞后明显。</li>
+                  <li><strong>Mean Teacher</strong>：每个训练 Step 直接对 Student 的网络权重做 EMA 得到 Teacher 权重 $(\theta')^t = \beta(\theta')^{t-1} + (1-\beta)\theta^t$（Teacher 不收梯度），约束 Student 与 Teacher 输出一致。优点：高频更新、无全样本预测表内存负担，从内部权重层面稳住模型（“稳方向盘治本”），适合大规模数据。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 写出熵最小化正则（Entropy-based Regularization）的损失函数，并解释为什么最小化无标签样本预测分布的香农熵能提升半监督分类性能？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>公式</strong>：$E(y^u) = -\sum_{m=1}^{M} y_m^u \ln y_m^u$，总损失 $\mathcal{L} = \sum_{x^r} C(y^r, \hat{y}^r) + \lambda \sum_{x^u} E(y^u)$。</li>
+                  <li><strong>物理含义</strong>：香农熵度量概率分布的集中程度——预测高度自信集中（如接近 One-Hot）时 $E(y^u)\to 0$；预测犹豫均匀（如 $[1/M,\dots,1/M]$）时熵达到最大 $\ln M$。</li>
+                  <li><strong>生效机理（对应聚类/低密度分离假设）</strong>：样本落在决策边界附近时模型输出最不确定（高熵）。最小化 $E(y^u)$ 会严厉惩罚在无标签样本密集处给出模糊预测的行为，从而把决策边界自动推离高密度数据集群、挤入低密度缝隙，等效于平滑可微版的 Hard 伪标签。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 计算题 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末计算 10</span> 已知无向加权图含 4 个节点 $x^1, x^2, x^3, x^4$，相连边及权重为 $w_{1,2}=2, w_{1,3}=3, w_{2,3}=1, w_{3,4}=1$（其余边权为 0）。请分别计算标签分配方案 A（$y=[1,1,1,0]$）与方案 B（$y=[0,1,1,0]$）对应的图平滑度 $S = \frac{1}{2}\sum_{i,j} w_{i,j}(y^i - y^j)^2$，并判断哪一种分配更平滑。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点计算过程</summary>
+              <div class="worked-body">
+                <ol>
+                  <li>无向对称图中，每条无向边 $(u,v)$ 在双重求和 $\sum_{i,j}$ 中出现两次（$(u,v)$ 与 $(v,u)$），乘以系数 $\frac{1}{2}$ 后，等价于对每条无向边计算一次 $w_{u,v}(y^u - y^v)^2$：
+                    $$S = w_{1,2}(y^1-y^2)^2 + w_{1,3}(y^1-y^3)^2 + w_{2,3}(y^2-y^3)^2 + w_{3,4}(y^3-y^4)^2$$
+                  </li>
+                  <li><strong>方案 A（$y=[1,1,1,0]$）</strong>：
+                    $S_A = 2(1-1)^2 + 3(1-1)^2 + 1(1-1)^2 + 1(1-0)^2 = 0 + 0 + 0 + 1 = \mathbf{1}$（若按课件 P31 仅对无向边单次求和再乘 $\frac{1}{2}$ 的记法，为 $0.5$）。
+                  </li>
+                  <li><strong>方案 B（$y=[0,1,1,0]$）</strong>：
+                    $S_B = 2(0-1)^2 + 3(0-1)^2 + 1(1-1)^2 + 1(1-0)^2 = 2 + 3 + 0 + 1 = \mathbf{6}$（同口径课件记法为 $3$）。
+                  </li>
+                  <li><strong>结论</strong>：$S_A &lt; S_B$（平滑代价低 6 倍），因此<strong>方案 A 更平滑</strong>，因为它保留了权重为 2 和 3 的强相连节点的标签一致性。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap12.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 12 自监督学习（MAE 与对比）</a>
+          <a href="../index.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">🏁 返回全书脉络与演进总览地图 →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap11-13-widgets.js"></script>
+</body>
+</html>

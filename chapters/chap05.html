@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 5 Attention 与 Transformer · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap05" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第五章 · 序列与大模型核心 · 对应原课件 81 页</div>
+          <h1 class="chapter-title">Chap 5：Attention 与 Transformer</h1>
+          <p class="chapter-subtitle">
+            现代大模型的真正心脏：从“为什么要抛弃 RNN 的串行排队”，一路讲透自注意力 Q/K/V 矩阵计算、多头与位置编码、Transformer 编解码架构、训练暴露偏差与束搜索，最后拆解攻克 $O(N^2)$ 算力瓶颈的五大高效注意力流派。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 35 分钟 · 速通约 8 分钟</span>
+            <span class="meta-chip">🧪 内置 4 个交互实验 + 12 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末超高频核心章（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇背景铺垫与类比故事，仅保留<strong>必背定义、核心公式、原图要点、对比表、易错陷阱与自测题</strong>。如需某段详细白话解释，随时点右上角切回「📖 精读模式」。
+        </div>
+
+        <!-- 全章考前速通核心总览卡（精读/速通均可见，速通时尤为醒目） -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 自注意力本质</h4>
+              <p>用 $Q,K,V$ 计算任意两词相关性并加权融合，实现<strong>完全并行</strong>且任意距离信息交互步长为 <strong>$O(1)$</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. 两大必备补丁</h4>
+              <p><strong>多头（Multi-Head）</strong>同时捕捉多种语义关系；<strong>位置编码（$a^i+e^i$）</strong>补回缺失的词序信息。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. 横向必考对比</h4>
+              <p><strong>vs CNN</strong>：CNN 是局部简化版，少数据赢、大数据输 ViT；<strong>vs RNN</strong>：SA 并行快、长距离不遗忘。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. Transformer 两大核心</h4>
+              <p>Encoder = SA + 残差 + <strong>Layer Norm</strong> + FC；Decoder 多了<strong>因果掩码（Masked SA）</strong>和<strong>交叉注意力（Cross-Attn）</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. 生成隐患与解码</h4>
+              <p>Teacher Forcing 引发<strong>暴露偏差</strong>（Scheduled Sampling 缓解）；<strong>Beam Search</strong> 避开贪心局部最优，但创作需随机性。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. 高效注意力五大流派</h4>
+              <p>先验稀疏（Big Bird）、聚类（Reformer）、可学模式（Sinkhorn）、低秩压缩 Key（Linformer）、<strong>改矩阵乘法顺序 $V(K^TQ)\to(VK^T)Q$</strong>（Performer）。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: 回顾与动机 (Slides P1-P9)
+             ================================================================ -->
+        <h2 id="sec-motivation" data-toc="5.1 为什么抛弃 RNN？"><span class="sec-num">5.1</span> 承前启后：为什么我们需要 Self-Attention？（对应 P1–P9）</h2>
+
+        <div class="deep-only">
+          <p>
+            先回忆上一章（Chap 4）解决的问题：当输入不再是一张固定大小的图或单个向量，而是<strong>长度不固定的“向量集合（Vector Set）”</strong>——比如一句中英文句子、一段语音帧序列——我们怎么给每个词打标签（例如词性标注、槽位填充 <code>leave Guangzhou on 11.2</code>）？
+          </p>
+          <div class="callout callout-intuition">
+            <div class="callout-title">💡 大白话类比：读句子判断“Guangzhou”是出发地还是目的地</div>
+            <p>
+              假设任务是给 <code>leave Guangzhou on 11.2</code> 每个词贴标签：<code>Guangzhou</code> 到底是<strong>出发地（Departure）</strong>还是<strong>目的地（Destination）</strong>？光盯着“Guangzhou”这一个词本身绝对猜不出来！你必须抬头看一眼它前面的动词是 <code>leave</code>（离开）还是 <code>arrive</code>（到达）。
+            </p>
+            <ul>
+              <li><strong>只用全连接层（FC）</strong>：每个词各算各的，互相不说话，直接瞎猜。</li>
+              <li><strong>给 FC 加个固定局部窗口</strong>：如果句子拉长成“我打算先去办完签证、收拾好行李，最后离开广州”，动词和地名隔了十几个词，小窗口根本够不着；硬把窗口开到覆盖全句，参数量又会爆炸且无法适应变长句子。</li>
+              <li><strong>用 RNN / LSTM（上一章）</strong>：像“传话游戏”，从第 1 个词串行传到第 $N$ 个词。缺点致命：<strong>① 必须排队算（不能并行，GPU 算力浪费）</strong>；<strong>② 隔太远容易传丢信息（长距离依赖难捕捉）</strong>。</li>
+            </ul>
+          </div>
+        </div>
+
+        <p>
+          2017 年 Google 的划时代论文 <em>《Attention Is All You Need》</em> 给出了彻底的破局方案：<strong>不再排长队传话，直接让句子里所有词拉一个“全员大群”，每个词一次同时看遍整句话里的所有词，谁跟我相关我就多听谁的！</strong>这就是 <span class="term" data-term="self-attention">Self-Attention（自注意力机制）</span>。
+        </p>
+
+        <div class="callout callout-exam">
+          <div class="callout-title">📌 对应课件核心结论（P7–P10, P16） <span class="tag-badge tag-exam">考点</span></div>
+          <ul>
+            <li><strong>输入与输出形态</strong>：输入一组向量 $\mathbf{a}^1, \mathbf{a}^2, \dots, \mathbf{a}^N$（可以是原始词向量，也可以是前面隐藏层的输出），输出同样数量的向量 $\mathbf{b}^1, \mathbf{b}^2, \dots, \mathbf{b}^N$，但每个 $\mathbf{b}^i$ 都已经融合了<strong>整句上下文信息</strong>。</li>
+            <li><strong>可多层堆叠</strong>：Self-Attention 层与全连接层（FC）可以交替堆叠，越深层看到的语义融合越抽象。</li>
+            <li><strong>距离与并行度（P16 重点批注）</strong>：两个位置建立关联所需的操作步数，CNN/RNN 随距离<strong>线性增长 $O(N)$</strong>，而 Self-Attention 恒为<strong>常数 $O(1)$</strong>，且所有 $\mathbf{b}^1 \dots \mathbf{b}^N$ 可以<strong>完全并行（Parallel）</strong>算出。</li>
+          </ul>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: Self-Attention 核心原理与手算 (Slides P10-P24)
+             ================================================================ -->
+        <h2 id="sec-self-attention" data-toc="5.2 Self-Attention 原理与手算"><span class="sec-num">5.2</span> Self-Attention 核心机制：Q、K、V 与矩阵并行（对应 P10–P24）</h2>
+
+        <h3>5.2.1 直觉拆解：四步完成一次“上下文加权融合”</h3>
+
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 前置补课：点积（Dot-Product）和 Softmax 到底在干嘛？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+          <ul>
+            <li><strong>为什么用向量点积 $\mathbf{q}^T \mathbf{k}$ 算相关性？</strong>两个向量对应位置相乘再相加：方向越一致，点积越大（正数）；越不相关（垂直），点积越接近 0；方向相反则为负数。所以点积天然就是“相似度打分器”。</li>
+            <li><strong>为什么打完分要过一遍 Softmax？</strong>原始点积分数可能是 $[-2, 1.5, 4.0]$，既有负数又不归一化，没法直接当百分比权重。Softmax $\frac{e^{\alpha_j}}{\sum_m e^{\alpha_m}}$ 会把任意实数变成<strong>全部大于 0、总和严格等于 1</strong> 的概率权重，且分数最高的项会被显著放大。</li>
+          </ul>
+        </div>
+
+        <p class="deep-only">
+          为了算出第 1 个词的新向量 $\mathbf{b}^1$，模型要回答两个问题：<strong>① 句子里哪些词跟我最相关？（打分） ② 按相关程度从它们身上把信息抄过来！（汇总）</strong>。为此，每个输入向量 $\mathbf{a}^i$ 都会通过三个可学习的权重矩阵 $W^q, W^k, W^v$，变身成三个分身——<span class="term" data-term="query-key-value">Query / Key / Value</span>：
+        </p>
+
+        <!-- 自绘高清矢量图：Self-Attention 单点计算数据流 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 270" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="a5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+              </defs>
+              <!-- Step 1 -->
+              <rect x="14" y="20" width="166" height="230" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="97" y="42" text-anchor="middle" font-size="12" font-weight="800" fill="#2563eb">① 线性映射分身</text>
+              <rect x="42" y="196" width="110" height="36" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+              <text x="97" y="219" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">输入向量 aⁱ</text>
+
+              <rect x="24" y="72" width="42" height="38" rx="6" fill="#fee2e2" stroke="#e11d48"/>
+              <text x="45" y="95" text-anchor="middle" font-size="12" font-weight="800" fill="#9f1239">qⁱ</text>
+              <rect x="76" y="72" width="42" height="38" rx="6" fill="#fef3c7" stroke="#d97706"/>
+              <text x="97" y="95" text-anchor="middle" font-size="12" font-weight="800" fill="#92400e">kⁱ</text>
+              <rect x="128" y="72" width="42" height="38" rx="6" fill="#dcfce7" stroke="#16a34a"/>
+              <text x="149" y="95" text-anchor="middle" font-size="12" font-weight="800" fill="#166534">vⁱ</text>
+
+              <text x="45" y="130" text-anchor="middle" font-size="10" fill="#64748b">Wq</text>
+              <text x="97" y="130" text-anchor="middle" font-size="10" fill="#64748b">Wk</text>
+              <text x="149" y="130" text-anchor="middle" font-size="10" fill="#64748b">Wv</text>
+
+              <line x1="97" y1="196" x2="45" y2="114" stroke="#475569" stroke-width="1.4" marker-end="url(#a5)"/>
+              <line x1="97" y1="196" x2="97" y2="114" stroke="#475569" stroke-width="1.4" marker-end="url(#a5)"/>
+              <line x1="97" y1="196" x2="149" y2="114" stroke="#475569" stroke-width="1.4" marker-end="url(#a5)"/>
+              <text x="97" y="62" text-anchor="middle" font-size="10" fill="#64748b">问啥 / 标签 / 内容</text>
+
+              <!-- Arrow 1->2 -->
+              <line x1="184" y1="135" x2="210" y2="135" stroke="#475569" stroke-width="2" marker-end="url(#a5)"/>
+
+              <!-- Step 2 -->
+              <rect x="214" y="20" width="184" height="230" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="306" y="42" text-anchor="middle" font-size="12" font-weight="800" fill="#0d9488">② 两两匹配打分 α</text>
+              <rect x="234" y="66" width="144" height="44" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+              <text x="306" y="85" text-anchor="middle" font-size="12" font-weight="800" fill="#115e59">Dot-Product（主流）</text>
+              <text x="306" y="102" text-anchor="middle" font-size="12" font-weight="700" fill="#0f766e">αᵢ,ⱼ = (qⁱ)ᵀ · kʲ</text>
+
+              <rect x="234" y="128" width="144" height="48" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4,3"/>
+              <text x="306" y="148" text-anchor="middle" font-size="11.5" font-weight="700" fill="#475569">Additive（早期备选）</text>
+              <text x="306" y="166" text-anchor="middle" font-size="10.5" fill="#64748b">α = Wᵀ tanh(q + k)</text>
+
+              <text x="306" y="206" text-anchor="middle" font-size="10.5" fill="#475569">注意：自己也要和自己算</text>
+              <text x="306" y="224" text-anchor="middle" font-size="10.5" fill="#475569">即 α₁,₁ = (q¹)ᵀ k¹</text>
+
+              <!-- Arrow 2->3 -->
+              <line x1="402" y1="135" x2="428" y2="135" stroke="#475569" stroke-width="2" marker-end="url(#a5)"/>
+
+              <!-- Step 3 -->
+              <rect x="432" y="20" width="168" height="230" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="516" y="42" text-anchor="middle" font-size="12" font-weight="800" fill="#d97706">③ Softmax 归一化</text>
+              <rect x="452" y="76" width="128" height="58" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+              <text x="516" y="100" text-anchor="middle" font-size="12" font-weight="800" fill="#92400e">α'ᵢ,ⱼ = exp(αᵢ,ⱼ)</text>
+              <line x1="468" y1="108" x2="564" y2="108" stroke="#92400e" stroke-width="1.2"/>
+              <text x="516" y="124" text-anchor="middle" font-size="11" fill="#92400e">Σₘ exp(αᵢ,ₘ)</text>
+              <text x="516" y="166" text-anchor="middle" font-size="11" fill="#475569">把分数转为总和=1</text>
+              <text x="516" y="184" text-anchor="middle" font-size="11" fill="#475569">的正百分比权重</text>
+              <text x="516" y="212" text-anchor="middle" font-size="10.5" fill="#b45309">（也可用 ReLU 等替代）</text>
+
+              <!-- Arrow 3->4 -->
+              <line x1="604" y1="135" x2="630" y2="135" stroke="#475569" stroke-width="2" marker-end="url(#a5)"/>
+
+              <!-- Step 4 -->
+              <rect x="634" y="20" width="172" height="230" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="720" y="42" text-anchor="middle" font-size="12" font-weight="800" fill="#7c3aed">④ 加权抽取信息</text>
+              <rect x="652" y="80" width="136" height="52" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+              <text x="720" y="110" text-anchor="middle" font-size="13.5" font-weight="800" fill="#5b21b6">bⁱ = Σⱼ α'ᵢ,ⱼ · vʲ</text>
+              <text x="720" y="164" text-anchor="middle" font-size="11" fill="#475569">权重越大的词，它的</text>
+              <text x="720" y="182" text-anchor="middle" font-size="11" fill="#475569">Value vʲ 占比越高</text>
+              <rect x="664" y="202" width="112" height="32" rx="8" fill="#2563eb"/>
+              <text x="720" y="222" text-anchor="middle" font-size="12" font-weight="800" fill="#ffffff">输出上下文 bⁱ</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘原理图</span>
+            <strong>Self-Attention 四步闭环（对应课件 P12–P15）</strong>：注意课件 P12 专门对比了两种相关性打分公式——<span class="term" data-term="dot-product">Dot-Product</span>（点积，Transformer 标配，易并行）与 <span class="term" data-term="additive-attention">Additive</span>（加性，过 $\tanh$）。
+          </div>
+        </div>
+
+        <!-- 核心必考公式卡片（含手算例子） -->
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：Self-Attention 矩阵并行全流程（对应课件 P17–P21）</span>
+            <span class="tag-badge tag-exam">必考计算</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：把整句话所有词拼成一个大矩阵 $I$，用三次矩阵乘法一次性生成全部 $Q, K, V$，再算注意力矩阵 $A = K^T Q$，每列做 Softmax 得到 $A'$，最后乘 $V$ 一步到位吐出全部输出 $O$！
+          </div>
+          <div class="formula-math">
+            $$Q = W^q I,\quad K = W^k I,\quad V = W^v I$$
+            $$A = K^T Q,\quad A' = \text{softmax}_{\text{col}}(A),\quad O = V A'$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$I = [\mathbf{a}^1, \dots, \mathbf{a}^N]$</strong>：输入序列矩阵（每列 1 个词向量）</div>
+            <div class="symbol-item"><strong>$W^q, W^k, W^v$</strong>：整层<strong>唯一需要学习的参数</strong>！</div>
+            <div class="symbol-item"><strong>$A, A'$ ($N \times N$)</strong>：原始/归一化注意力矩阵</div>
+            <div class="symbol-item"><strong>$O = [\mathbf{b}^1, \dots, \mathbf{b}^N]$</strong>：融合全局上下文后的输出矩阵</div>
+          </div>
+
+          <div class="callout callout-warn" style="margin:14px 0 0;">
+            <div class="callout-title">⚠️ 极易踩坑的排版差异：课件列向量版 vs 论文行向量版</div>
+            <p style="font-size:0.88rem;">
+              本课程 PPT（P17–P21）把每个词写成<strong>列向量</strong>，所以注意力矩阵写作 $A = K^T Q$、输出写作 $O = V A'$；而原始论文《Attention Is All You Need》和多数教材把每个词写成<strong>行向量</strong>，且加入了防梯度消失的缩放因子 $\sqrt{d_k}$：
+              $$\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^T}{\sqrt{d_k}}\right) V$$
+              <strong>两者数学上完全等价</strong>（只是整体转置了），考试写哪种都对，但要注意与 $I$ 的行列定义保持一致！
+            </p>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：2 个词 × 2 维向量的极小数字手算演练（1 分钟彻底算明白）</summary>
+            <div class="worked-body">
+              <p>假设句子只有 2 个词（长度 $N=2$），已经乘完 $W^q, W^k, W^v$ 得到了 2 维的 $q, k, v$ 列向量：</p>
+              <p>
+                词 1（<code>leave</code>）：$\mathbf{q}^1 = \begin{bmatrix}1\\0\end{bmatrix},\ \mathbf{k}^1 = \begin{bmatrix}1\\0\end{bmatrix},\ \mathbf{v}^1 = \begin{bmatrix}2\\0\end{bmatrix}$；
+                词 2（<code>Guangzhou</code>）：$\mathbf{q}^2 = \begin{bmatrix}1\\1\end{bmatrix},\ \mathbf{k}^2 = \begin{bmatrix}0\\2\end{bmatrix},\ \mathbf{v}^2 = \begin{bmatrix}0\\4\end{bmatrix}$。
+              </p>
+              <ol>
+                <li><strong>算词 1 对两个词的点积打分（对应 $A$ 的第 1 列）</strong>：
+                  $\alpha_{1,1} = (\mathbf{q}^1)^T \mathbf{k}^1 = 1\times 1 + 0\times 0 = \mathbf{1}$；
+                  $\alpha_{1,2} = (\mathbf{q}^1)^T \mathbf{k}^2 = 1\times 0 + 0\times 2 = \mathbf{0}$。
+                </li>
+                <li><strong>过 Softmax 变成权重</strong>：
+                  $e^1 \approx 2.72,\ e^0 = 1$，总和 $3.72$，于是
+                  $\alpha'_{1,1} = \frac{2.72}{3.72} \approx \mathbf{0.73}$，$\alpha'_{1,2} = \frac{1}{3.72} \approx \mathbf{0.27}$。
+                </li>
+                <li><strong>加权汇总 Value 得到输出 $\mathbf{b}^1$</strong>：
+                  $$\mathbf{b}^1 = 0.73 \begin{bmatrix}2\\0\end{bmatrix} + 0.27 \begin{bmatrix}0\\4\end{bmatrix} = \begin{bmatrix}1.46\\1.08\end{bmatrix}$$
+                </li>
+                <li><strong>同样算出词 2（$A$ 的第 2 列）</strong>：
+                  $\alpha_{2,1} = 1\times 1 + 1\times 0 = 1$，$\alpha_{2,2} = 1\times 0 + 1\times 2 = 2$；
+                  Softmax 后 $\alpha'_{2,1} \approx 0.27,\ \alpha'_{2,2} \approx 0.73$；
+                  $\mathbf{b}^2 = 0.27\begin{bmatrix}2\\0\end{bmatrix} + 0.73\begin{bmatrix}0\\4\end{bmatrix} = \begin{bmatrix}0.54\\2.92\end{bmatrix}$。
+                </li>
+              </ol>
+              <p style="margin:0;color:var(--teal);"><strong>看出门道了吗？</strong>原始词 1 原本第二维是 0，但经过 Self-Attention 后，它自动吸收了 27% 来自词 2 的信息，变成了 $[1.46, 1.08]^T$——这就是“带有上下文的向量表示”！</p>
+            </div>
+          </details>
+        </div>
+
+        <h3>5.2.2 为什么还要“多头”（Multi-Head Self-Attention，对应 P22–P23）？</h3>
+        <p class="deep-only">
+          “相关性”其实不止一种！就像看一句 <code>leave Guangzhou on 11.2</code>，有的相关性是“动词和地点的逻辑关系”，有的相关性是“介词和日期的语法搭配”。如果只有一组 $W^q, W^k, W^v$，就像只有一只眼睛，很难同时兼顾多种关系。
+        </p>
+        <p>
+          <span class="term" data-term="multi-head">Multi-Head Self-Attention</span> 的做法极其干脆：<strong>准备 $h$ 组独立的 $(W^{q,i}, W^{k,i}, W^{v,i})$</strong>，各自独立做一次自注意力得到 $B^1, B^2, \dots, B^h$，再把它们按列拼在一起，乘以一个融合矩阵 $W^O$ 得到最终输出：
+          $$O = W^O \begin{bmatrix} B^1 \\ B^2 \\ \vdots \\ B^h \end{bmatrix}$$
+        </p>
+
+        <!-- 互动实验 1 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：Self-Attention 与多头注意力实时实验室</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            用课件原句 <code>leave Guangzhou on 11.2</code> 亲手体验！尝试<strong>切换不同注意力头</strong>，并<strong>点击任意单词作为 Query</strong>，观察连线粗细与 Softmax 权重分布如何变化。
+          </div>
+          <div id="lab-self-attention"></div>
+        </div>
+
+        <h3>5.2.3 致命漏洞与补丁：Positional Encoding 位置编码（对应 P24）</h3>
+        <p>
+          仔细看上面的矩阵运算，你会发现一个惊人的事实：<strong>Self-Attention 里完全没有“前后左右”的概念！</strong>对它而言，距离 1 个词和距离 100 个词一视同仁（所谓“天涯若比邻”）。如果你把“狗咬人”打乱成“人咬狗”，每个词算出的注意力权重集合几乎一模一样。
+        </p>
+        <p>
+          解决办法（<span class="term" data-term="positional-encoding">Positional Encoding</span>）：为每个位置 $i$ 分配一个独一无二的<strong>位置向量 $\mathbf{e}^i$</strong>，在送进 $Q, K, V$ 投影之前直接<strong>相加</strong>：$\tilde{\mathbf{a}}^i = \mathbf{a}^i + \mathbf{e}^i$。位置向量有两种来源：
+        </p>
+        <ul>
+          <li><strong>Hand-crafted（手工设计）</strong>：原始 Transformer 用不同频率的正弦/余弦函数构造（如右图热力图，每一列就是一个位置的独特“条形码”）。</li>
+          <li><strong>Learned from data（数据学习）</strong>：把 $\mathbf{e}^i$ 当作可训练参数，让反向传播自己学（如 BERT、GPT）。</li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap5/slide24_positional_encoding.png" alt="课件 P24 Positional Encoding" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P24</span>
+            <strong>位置编码图解（点击放大）</strong>：左下角展示每个输入先与位置向量相加（$\mathbf{e}^i + \mathbf{a}^i$）再分叉算 $q^i, k^i, v^i$；右侧是经典正余弦位置编码热力图（取值 $[-1,1]$），<strong>每一竖列代表一个位置 $i$ 的专属身份证</strong>。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: 应用与横向对比 vs CNN / vs RNN (Slides P25-P32)
+             ================================================================ -->
+        <h2 id="sec-compare" data-toc="5.3 应用与 vs CNN / vs RNN"><span class="sec-num">5.3</span> 横向大对决：Self-Attention vs CNN vs RNN（对应 P25–P32）</h2>
+
+        <div class="deep-only">
+          <p>
+            只要能把输入拆成“一组向量”，Self-Attention 就能大显身手，彻底打破了模态壁垒：
+          </p>
+          <ul>
+            <li><strong>NLP（文本）</strong>：每个词/子词是一个向量（Transformer、BERT、GPT）。</li>
+            <li><strong>Speech（语音，P27）</strong>：每 10ms 切一帧作为一个向量。但 1 秒语音就有 100 帧，一句话 $L$ 极大导致 $L \times L$ 矩阵爆显存，因此语音常用 <span class="term" data-term="truncated-attention">Truncated Self-Attention</span>（只看局部时间范围）。</li>
+            <li><strong>Image（图像，P28）</strong>：一张 $H \times W \times 3$ 的彩色图，每个像素（或每个 $16\times 16$ Patch）就是一个向量，整张图就是一个向量集合（ViT）。</li>
+          </ul>
+        </div>
+
+        <h3>5.3.1 期末必考对比一：Self-Attention vs CNN（P29–P31）</h3>
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🔥 课件核心金句（P29–P31，简答题原话级考点） <span class="tag-badge tag-exam">高频考点</span></div>
+          <ul>
+            <li><strong>包含关系（$CNN \subset \text{Self-Attention}$）</strong>：
+              <ul>
+                <li><strong>CNN 是简化版的 Self-Attention</strong>——它只能看人工画死的一个局部<span class="term" data-term="receptive-field">感受野（Receptive Field）</span>。</li>
+                <li><strong>Self-Attention 是复杂版的 CNN</strong>——它的感受野大小、形状和权重全部由数据自己学出来（learnable receptive field）！</li>
+              </ul>
+            </li>
+            <li><strong>数据量规律（ViT 论文实验结论，P31）</strong>：
+              <ul>
+                <li><strong>数据量少时，CNN 更强</strong>：CNN 有很强的<span class="term" data-term="inductive-bias">归纳偏置</span>（模型弹性小、自带局部性先验），不容易过拟合。</li>
+                <li><strong>数据量海量时（如 100M–300M 样本），Self-Attention（ViT）反超</strong>：模型弹性大、上限高，大数据足以喂饱它学出超越手工卷积的全局模式。</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap5/slide30_sa_vs_cnn_venn.png" alt="课件 P30 Self-Attention vs CNN" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P30</span>
+              <strong>包含关系与理论证明</strong>：右上角韦恩图直观标出 <strong>CNN 是 Self-Attention 的子集</strong>；中间论文（arXiv:1911.03584）证明多头自注意力只要学出合适权重，完全可以等价模拟任意卷积核。
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap5/slide31_vit_vs_cnn_scale.png" alt="课件 P31 ViT vs ResNet 数据规模曲线" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P31</span>
+              <strong>ViT vs ResNet 经典交叉曲线</strong>：横轴是预训练样本数（10M→300M）。在 10M–30M 时 ResNet152x2（黑线）明显压制 ViT；到了 100M–300M，<strong>ViT-L/16（浅蓝线）实现反超</strong>！
+            </div>
+          </div>
+        </div>
+
+        <h3>5.3.2 期末必考对比二：Self-Attention vs RNN（P32）</h3>
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap5/slide32_sa_vs_rnn.png" alt="课件 P32 Self-Attention vs RNN" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P32</span>
+            <strong>自注意力与循环网络结构对比</strong>：上方 RNN 必须从左到右把 memory 一步步往右传（<strong>nonparallel</strong>），最左端蓝向量要穿过所有中间模块才能影响最右端黄输出（<strong>hard to consider</strong>）；下方 Self-Attention 一步并行出全部输出（<strong>parallel</strong>），最左和最右直接握手（<strong>easy to consider</strong>）。
+          </div>
+        </div>
+
+        <!-- 三架构对比总表 -->
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>对比维度</th>
+                <th>CNN（卷积网络）</th>
+                <th>RNN / LSTM（循环网络）</th>
+                <th>Self-Attention（自注意力）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>感受野 / 上下文范围</strong></td>
+                <td>固定局部窗口（需堆很深才能看全局）</td>
+                <td>理论全局，但靠隐状态接力传递，远距离易忘</td>
+                <td><strong>单层直接看全局</strong>，且感受野可学习</td>
+              </tr>
+              <tr>
+                <td><strong>长距离依赖路径长度</strong></td>
+                <td>$O(N/k)$（随距离线性增加）</td>
+                <td>$O(N)$（逐步传递，易梯度消失）</td>
+                <td><strong>$O(1)$ 常数步</strong>，任意两位置直接点积</td>
+              </tr>
+              <tr>
+                <td><strong>训练并行能力</strong></td>
+                <td>✅ 高度并行</td>
+                <td>❌ 串行不可并行（必须等上一步算完）</td>
+                <td>✅ 高度并行（纯矩阵乘法）</td>
+              </tr>
+              <tr>
+                <td><strong>对数据量的胃口</strong></td>
+                <td>少数据表现好（归纳偏置强）</td>
+                <td>中等</td>
+                <td>少数据易过拟合，<strong>大数据上限最高</strong></td>
+              </tr>
+              <tr>
+                <td><strong>位置敏感度</strong></td>
+                <td>自带空间顺序</td>
+                <td>自带时间先后顺序</td>
+                <td>自带无序性，<strong>必须外加位置编码</strong></td>
+              </tr>
+              <tr>
+                <td><strong>单层计算复杂度</strong></td>
+                <td>$O(k \cdot N \cdot d^2)$</td>
+                <td>$O(N \cdot d^2)$</td>
+                <td>$O(N^2 \cdot d)$（长序列 $N$ 很大时成瓶颈）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: Transformer 架构全解 (Slides P33-P51)
+             ================================================================ -->
+        <h2 id="sec-transformer" data-toc="5.4 Transformer 编解码架构"><span class="sec-num">5.4</span> Transformer 架构全解：Encoder、Decoder 与暴露偏差（对应 P33–P51）</h2>
+
+        <p class="deep-only">
+          有了 Self-Attention 这个核武器，我们把它装进经典的 <span class="term" data-term="seq2seq">Seq2Seq（Encoder-Decoder）</span> 框架里，就诞生了统治现代 AI 的 <strong>Transformer</strong>。输入一段源序列（如语音或英文），Encoder 负责“彻底读懂输入”，Decoder 负责“一字一字生成输出”（如翻译出中文“机器学习”）。
+        </p>
+
+        <h3>5.4.1 Encoder（编码器）：Residual + Layer Norm 为什么不可或缺？（P35–P38）</h3>
+        <p>
+          Encoder 由 $N$ 个完全同构的 Block 堆叠而成。每个 Block 内部是固定的“双层三明治”结构：
+          <strong>① Self-Attention → Add &amp; Norm → ② FC（前馈全连接层）→ Add &amp; Norm</strong>。
+          其中 <code>Add &amp; Norm</code> 包含两大功臣：
+        </p>
+        <ul>
+          <li><strong>Add = <span class="term" data-term="residual">Residual Connection（残差连接）</span></strong>：把进入子层之前的输入 $\mathbf{a}$ 直接加到子层输出 $\mathbf{b}$ 上，得到 $\mathbf{a} + \mathbf{b}$，防止深层网络梯度消失。</li>
+          <li><strong>Norm = <span class="term" data-term="layer-norm">Layer Normalization（层归一化）</span></strong>：对<strong>单个词向量内部的所有维度</strong>求均值 $m$ 和标准差 $\sigma$，再做标准化。</li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap5/slide36_residual_ln.png" alt="课件 P36 Residual 与 Layer Norm" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P36</span>
+            <strong>Encoder 内部细节放大（点击放大）</strong>：左侧展示输入经 Self-Attention 得到 $\mathbf{b}$ 后与原输入 $\mathbf{a}$ 残差相加再做 norm；中间框清晰画出 <strong>Layer Norm 只在单个向量 $[x_1, \dots, x_K]^T$ 内部算均值 $m$ 和标准差 $\sigma$</strong>；右侧是经过 FC 后的第二次残差与归一化。注：下一章的 <strong>BERT</strong> 正是直接搬用了 Transformer Encoder（P37）！
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="formula-header">
+            <span class="formula-name">📐 核心公式 2：Layer Normalization 与 Batch Norm 辨析（P36 &amp; 衔接 Chap 1）</span>
+            <span class="tag-badge tag-exam">常考辨析</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：Batch Norm 是“全班同学（跨样本）在数学这一科上比均值方差”；<strong>Layer Norm 是“小明自己一个人（单个 token）把语数外物化各科分数做标准化”</strong>，所以不管句子多长、Batch 是几都能稳稳算！
+          </div>
+          <div class="formula-math">
+            $$x'_i = \frac{x_i - m}{\sigma},\quad m = \frac{1}{K}\sum_{i=1}^{K} x_i,\quad \sigma = \sqrt{\frac{1}{K}\sum_{i=1}^{K}(x_i - m)^2}$$
+          </div>
+          <details class="worked-example">
+            <summary>🧮 点击展开：单个 4 维向量的 Layer Norm 极简手算</summary>
+            <div class="worked-body">
+              假设某词经过残差相加后向量为 $\mathbf{x} = [2,\ 4,\ 4,\ 6]^T$（维度 $K=4$）：<br>
+              ① 均值 $m = (2+4+4+6)/4 = \mathbf{4}$；<br>
+              ② 方差 $\sigma^2 = \frac{(2-4)^2 + 0 + 0 + (6-4)^2}{4} = \frac{8}{4} = 2 \implies \sigma = \sqrt{2} \approx \mathbf{1.414}$；<br>
+              ③ 归一化后 $\mathbf{x}' = [-1.414,\ 0,\ 0,\ +1.414]^T$（均值变 0、标准差变 1，数值分布立刻稳定！）。
+            </div>
+          </details>
+        </div>
+
+        <h3>5.4.2 Decoder（解码器）：自回归、Masked Self-Attention 与 Cross-Attention（P39–P47）</h3>
+        <p>
+          看懂 Decoder 只需要抓住<strong>三个核心机制</strong>（对照下面原课件 P44 的经典架构图一眼就能记住）：
+        </p>
+        <ol>
+          <li>
+            <strong><span class="term" data-term="autoregressive">Autoregressive（自回归逐字生成）</span></strong>：
+            推理时，先给 Decoder 喂一个特殊起始符 <code>&lt;BOS&gt;</code>（或 <code>START</code>），它吐出第 1 个字“机”；再把“<code>START, 机</code>”一起喂进去，吐出第 2 个字“器”……周而复始，直到吐出结束符 <code>&lt;END&gt;</code> 才停下（这样就能自动决定输出序列的长度！）。
+          </li>
+          <li>
+            <strong><span class="term" data-term="masked-self-attention">Masked Self-Attention（掩码自注意力，P42–P43）</span></strong>：
+            为什么 Decoder 最底下的自注意力前面多了 <strong>Masked</strong>？因为生成“器”($b^2$) 时，后面的“学、习”($a^3, a^4$) 在真实推理时根本还没生出来！如果不加遮罩，训练时模型就会直接偷看右边的标准答案，考试（推理）时当场抓瞎。
+          </li>
+          <li>
+            <strong><span class="term" data-term="cross-attention">Cross-Attention（交叉注意力，P44–P46）</span></strong>：
+            Decoder 中间这一层是连接编码器与解码器的唯一桥梁——<strong>两个蓝圈箭头（$K, V$）来自 Encoder 的输出，一个绿圈箭头（$Q$）来自 Decoder 自己的 Masked SA 输出</strong>。大白话就是：解码器拿着“我现在要翻译下一个字”的疑问（$Q$），去编码器读好的原文笔记本（$K, V$）里按需查资料！
+          </li>
+        </ol>
+
+        <!-- 互动实验 2：Masked Self-Attention -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：Masked Self-Attention 因果遮罩步进器</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            用课件原例“<code>&lt;BOS&gt; → 机 → 器 → 学 → 习</code>”切换 <strong>Decoder 掩码模式 vs Encoder 全可见模式</strong>，点击不同解码步数，亲眼看清矩阵右上角为什么全被填成 $-\infty \to 0$。
+          </div>
+          <div id="lab-masked-attention"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap5/slide44_transformer_cross_attn.png" alt="课件 P44 Transformer 与 Cross Attention" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P44</span>
+              <strong>Transformer 完整架构图（必背！）</strong>：注意红框中的 <strong>Cross-Attention</strong>——左侧两个蓝圈从 Encoder 拉过来提供 <strong>Key &amp; Value</strong>，右侧绿圈从 Decoder 自己进来提供 <strong>Query</strong>。顶部的 <code>Linear + Softmax</code> 把输出向量映射到词表大小 $V$ 的概率分布。
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap5/slide40_encoder_decoder_variants.png" alt="课件 P40 Encoder-Decoder 多层连接变体" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P40</span>
+              <strong>拓展了解：多层 Encoder-Decoder 连接方式</strong>：标准 Transformer（右上）只把 Encoder <strong>最后一层</strong>的输出连给 Decoder 的每一层；下方论文（arXiv:2005.08081）探讨了逐层对齐、全连接、自适应匹配等不同连法。
+            </div>
+          </div>
+        </div>
+
+        <h3>5.4.3 训练目标与致命顽疾：Exposure Bias 暴露偏差（P48–P51）</h3>
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 前置补课：Cross Entropy（交叉熵损失）怎么监督预测？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+          <p>
+            假设词表有 $V$ 个字，正确答案是“机”（One-hot 向量里只有“机”是 1，其余全是 0）。如果模型经 Softmax 预测“机”的概率是 $p = 0.8$，交叉熵损失就是 $-\log(0.8)$；预测概率越接近 1，损失越接近 0；如果猜错给“机”只分配了 $0.01$，损失 $-\log(0.01)$ 就会暴涨，反向传播狠狠惩罚模型！
+          </p>
+        </div>
+
+        <p>
+          训练时为了加快收敛并能一次并行算所有步，我们采用 <span class="term" data-term="teacher-forcing">Teacher Forcing（教师强制）</span>：不管模型第 1 步猜对了没有，第 2 步喂给 Decoder 的输入<strong>永远是标准答案 Ground Truth</strong>（比如永远喂“<code>&lt;BOS&gt;, 机, 器</code>”）。
+        </p>
+        <p>
+          这就埋下了大名鼎鼎的 <span class="term" data-term="exposure-bias">Exposure Bias（暴露偏差）</span> 隐患：
+        </p>
+        <div class="callout callout-warn exam-highlight">
+          <div class="callout-title">⚠️ 什么是 Exposure Bias（暴露偏差）？怎么解？（P50–P51 高频简答题） <span class="tag-badge tag-exam">高频考点</span></div>
+          <ul>
+            <li><strong>成因（Train / Test Mismatch）</strong>：训练时 Decoder 活在“温室”里，输入的永远是完美无缺的 Ground Truth；到了测试阶段，Decoder 只能把<strong>自己上一步的预测输出</strong>喂回下一步——一旦第 2 步把“器”错猜成同音字“气”，模型从没见过“机气”这种错输入，接下来就会彻底跑偏，<strong>一步错、步步错</strong>！</li>
+            <li><strong>解决办法</strong>：<strong>Scheduled Sampling / Parallel Scheduled Sampling</strong>——在训练时故意按一定概率往 Decoder 输入里<strong>掺杂一些模型自己生成的错误词</strong>（比如故意把 Ground Truth 里的“器”划掉换成“气”），提前让模型见见世面、学会“知错纠偏”。</li>
+          </ul>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap5/slide51_exposure_bias.png" alt="课件 P51 Exposure Bias 与 Scheduled Sampling" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P51</span>
+            <strong>暴露偏差经典示意图</strong>：左侧是测试时自回归解码（模型错输出红色“气”后，又把“气”喂了回去）；右侧是训练时一直喂标准答案 <code>Ground Truth</code>，右下角用红线划掉“器”改成“气”就是 <strong>Scheduled Sampling</strong> 的直觉！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: Effective & Efficient Attention (Slides P52-P80)
+             ================================================================ -->
+        <h2 id="sec-effective" data-toc="5.5 Effective 技巧：Guided 与 Beam Search"><span class="sec-num">5.5</span> 让注意力更有效（Effective Tips）：Guided Attention 与 Beam Search（对应 P52–P57）</h2>
+
+        <h3>5.5.1 Guided Attention：治好语音合成的“鬼畜漏字”（P54–P55）</h3>
+        <p class="deep-only">
+          课件 P54 举了个特别有趣的语音合成（TTS）翻车案例：输入 4 遍“发财发财发财发财”，普通 Attention 竟然可能只念出 3 遍甚至漏掉字！因为标准 Attention 太自由了，完全允许注意力权重在输入序列里东跳西跳、来回打转。
+        </p>
+        <p>
+          对于语音合成、语音识别这类<strong>输入输出天然按从左到右严格顺序对应</strong>的任务，需要引入 <span class="term" data-term="guided-attention">Guided Attention / Monotonic Attention / Location-aware Attention</span>：在训练约束中强制注意力焦点必须随着生成步数<strong>从左到右单调推进</strong>，杜绝倒退和跳读。
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap5/slide55_guided_attention.png" alt="课件 P55 Guided Attention" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P55</span>
+            <strong>正常单调推进 vs 异常乱跳</strong>：上排生成第 1、2、3 个输出时，红色注意力峰值平稳向右移动（理想状态）；下排先看右边又跳回左边，必然导致漏词或复读（Something wrong!）。
+          </div>
+        </div>
+
+        <h3>5.5.2 Beam Search（束搜索）与“随机性的美感”（P56–P57）</h3>
+        <p>
+          自回归解码时，每个时间步都会输出词表上的概率分布。怎么挑出整句联合概率 $P(y_1, y_2, \dots, y_T)$ 最大的序列？
+        </p>
+        <ul>
+          <li><strong>Greedy Decoding（贪心解码）</strong>：每一步只选当下概率最大的那个词。快，但<strong>鼠目寸光</strong>，很容易掉进局部最优陷阱！</li>
+          <li><strong>穷举搜索</strong>：词表大小 $V$、长度 $T$，共有 $V^T$ 条路径，天文数字根本算不完。</li>
+          <li><strong><span class="term" data-term="beam-search">Beam Search（束搜索）</span></strong>：完美折中——每一步只保留累计概率最高的 <strong>$k$ 条候选路径（Beam Width = $k$）</strong>继续展开！</li>
+        </ul>
+
+        <!-- 互动实验 3：Beam Search 精确复现课件 P56 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 3：Greedy vs Beam Search 逐步推演（100% 还原课件 P56 原题）</div>
+            <span class="figure-badge badge-lab">必考算例</span>
+          </div>
+          <div class="lab-desc">
+            假设词表只有 $V=2$ 个词（A 和 B），一共生成 3 步。点击切换 <strong>Greedy ($k=1$)</strong> 与 <strong>Beam Search ($k=2$)</strong>，按步骤点击看清为什么红路 $0.216$ 输给了绿路 $0.324$！
+          </div>
+          <div id="lab-beam-search"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap5/slide56_beam_search_tree.png" alt="课件 P56 Beam Search 树" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P56</span>
+              <strong>原课件二叉树</strong>：红箭头（Greedy）走 $A(0.6)\to B(0.6)\to B(0.6)=0.216$；绿箭头（全局最优）走 $B(0.4)\to B(0.9)\to B(0.9)=0.324$。
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap5/slide57_text_degeneration.png" alt="课件 P57 Text Degeneration" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P57</span>
+              <strong>反转考点：Beam Search 并非总是最好！</strong>在写故事/闲聊等开放式生成任务中，一味追求最高概率（左图 $b=32$）会陷入无限复读死循环（<em>Neural Text Degeneration</em>）；右图加入<strong>随机采样（Randomness）</strong>反而自然生动！所以：<strong>有唯一标准答案的任务（翻译/语音识别）用 Beam Search，开放创作任务要加随机性！</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 6: Efficient Attention 五大流派 (Slides P58-P80)
+             ================================================================ -->
+        <h2 id="sec-efficient" data-toc="5.6 Efficient 五大高效流派"><span class="sec-num">5.6</span> 攻克 $O(N^2)$ 算力瓶颈：高效注意力五大流派（对应 P58–P80）</h2>
+
+        <p>
+          当序列长度 $N$ 变得极大时（例如长文档，或一张 $256 \times 256$ 的图像意味着 $N = 65,536$ 个像素），$N \times N$ 的注意力矩阵会立刻吃光显存和算力，成为整个网络最慢的瓶颈（P58–P59）。课件系统总结了学术界攻克 $O(N^2)$ 的<strong>五大流派（外加 1 个新框架）</strong>：
+        </p>
+
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>流派</th>
+                <th>核心思路（一句大白话）</th>
+                <th>代表模型</th>
+                <th>必背考点 / 细节陷阱</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>① 人类先验稀疏</strong><br>(Human Knowledge)</td>
+                <td>靠经验提前把不重要的格子直接填 0 跳过</td>
+                <td>Local/Truncated、Stride、Global、<strong>Longformer</strong>、<strong>Big Bird</strong></td>
+                <td>Global 加“token 中的领导人”；Big Bird/Longformer 用组合拳（不同 Head 用不同模式，“小孩子才做选择”）</td>
+              </tr>
+              <tr>
+                <td><strong>② 聚类聚焦</strong><br>(Clustering)</td>
+                <td>先快速把相似的 Q/K 聚成几簇，<strong>只算同簇内</strong>，跨簇直接置 0</td>
+                <td><strong>Reformer</strong>、<strong>Routing Transformer</strong></td>
+                <td>靠快速近似聚类（如 LSH 哈希 / K-means）过滤掉大量接近 0 的小权重</td>
+              </tr>
+              <tr>
+                <td><strong>③ 可学习模式</strong><br>(Learnable Patterns)</td>
+                <td>不靠人猜，训练一个小神经网络自动决定哪些格子可以跳过</td>
+                <td><strong>Sinkhorn Sorting Network</strong></td>
+                <td>稀疏模式由数据端到端学出来</td>
+              </tr>
+              <tr>
+                <td><strong>④ 低秩压缩 Key</strong><br>(Representative Keys)</td>
+                <td>注意力矩阵很多列冗余（低秩），把 $N$ 个 Key/Value 压缩成 $K \ll N$ 个代表</td>
+                <td><strong>Linformer</strong>、Compressed Attention</td>
+                <td><strong>⚠️ 陷阱：只能压 K、V，绝不能压 Q！</strong>压缩 Q 会改变输出序列长度（P71）</td>
+              </tr>
+              <tr>
+                <td><strong>⑤ 改矩阵乘法顺序</strong><br>($K^T Q \to V K^T$)</td>
+                <td>把 $V(K^T Q)$ 改成 $(V K^T) Q$，用核函数拆开 Softmax，复杂度从 $O(N^2)$ 降成 <strong>$O(N)$</strong></td>
+                <td><strong>Linear Transformer</strong>、<strong>Performer</strong>、Efficient/Random Feature Attn</td>
+                <td><strong>仅当 $N \gg d$ 时加速显著</strong>！详见下方必考公式推导</td>
+              </tr>
+              <tr>
+                <td><strong>⑥ 全新框架</strong><br>(New Framework)</td>
+                <td>甚至不靠 $Q, K$ 算注意力，直接把注意力矩阵当参数学出来</td>
+                <td><strong>Synthesizer</strong>（P80）</td>
+                <td>反思：我们真的需要点积算注意力吗？</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap5/slide65_longformer_bigbird.png" alt="课件 P65 Longformer 与 Big Bird" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P65</span>
+            <strong>流派① 集大成者：Longformer 与 Big Bird</strong>：上排 Longformer 将滑动窗（b）、空洞滑动窗（c）与全局特殊 Token（d）结合；下排 Big Bird 把<strong>随机连接 (a) + 局部窗口 (b) + 全局枢纽 (c)</strong> 拼成 (d)，用线性复杂度保住了全局信息流通！
+          </div>
+        </div>
+
+        <!-- 必考复杂度推导公式卡片 -->
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 3：矩阵乘法结合律决定生死——$V(K^T Q)$ vs $(V K^T) Q$（对应课件 P73–P79）</span>
+            <span class="tag-badge tag-exam">压轴大题级考点</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：先忽略 Softmax，自注意力就是三个矩阵连乘 $V \cdot K^T \cdot Q$。数学上乘法满足结合律，<strong>先算右边两个（$K^T Q$）要生成巨大的 $N \times N$ 矩阵，算力 $O(N^2)$；先算左边两个（$V K^T$）只生成很小的 $d' \times d$ 矩阵，算力直接降成 $O(N)$！</strong>
+          </div>
+
+          <div class="callout callout-prereq deep-only" style="margin:10px 0;">
+            <div class="callout-title">🧩 前置补课：两个矩阵相乘要算多少次乘法？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+            <p style="font-size:0.88rem;">
+              一个 $(M \times K)$ 矩阵乘以一个 $(K \times N)$ 矩阵，结果是 $(M \times N)$ 矩阵；结果里的每个格子都要做 $K$ 次乘法，所以总计算量 = <strong>$M \times K \times N$</strong>。
+            </p>
+          </div>
+
+          <div class="formula-math">
+            $$\text{维度约定（课件 P74）：}\quad V \in \mathbb{R}^{d' \times N},\quad K^T \in \mathbb{R}^{N \times d},\quad Q \in \mathbb{R}^{d \times N}$$
+            $$\text{方案一（标准先算 }K^T Q\text{）：}\ \underbrace{(N \times d \times N)}_{K^T Q \to N\times N} + \underbrace{(d' \times N \times N)}_{V \cdot A} = (d + d')N^2$$
+            $$\text{方案二（改先算 }V K^T\text{）：}\ \underbrace{(d' \times N \times d)}_{V K^T \to d'\times d} + \underbrace{(d' \times d \times N)}_{(VK^T)\cdot Q} = 2 d' d N$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>何时方案二大胜？</strong>当序列长度 $N \gg d$（如 $N=4096, d=64$）时，$N^2$ 比 $d \cdot N$ 大几十上百倍！</div>
+            <div class="symbol-item"><strong>唯一的拦路虎</strong>：中间夹着非线性 $\text{softmax}(K^T Q)$，不能直接挪括号！</div>
+            <div class="symbol-item"><strong>核技巧破局（P79）</strong>：找特征映射 $\phi(\cdot)$ 使 $\exp(\mathbf{q}^T \mathbf{k}) \approx \phi(\mathbf{q})^T \phi(\mathbf{k})$，就能把 $\phi(K)$ 先和 $V$ 相乘！</div>
+          </div>
+        </div>
+
+        <!-- 互动实验 4 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 4：高效注意力矩阵图样 &amp; 算力提速计算器</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            左侧点击对比 6 种稀疏/低秩注意力矩阵的计算格子；右侧拖动序列长度 $N$ 和维度 $d$，亲眼看看 $(d+d')N^2$ 与 $2d'dN$ 的差距有多震撼！
+          </div>
+          <div id="lab-efficient-attention"></div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap5/slide80_lra_speed_score.png" alt="课件 P80 LRA Score vs Speed 对比图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P80</span>
+            <strong>终极实战体检：速度 vs 精度（LRA 基准，气泡大小=显存占用）</strong>：纵轴越高越准，横轴越右越快，气泡越小越省显存。可以看到标准 <strong>Transformer</strong> 准但又慢又占显存；<strong>Big Bird</strong> 精度甚至微超原版；<strong>Performer / Linformer / Linear Transformer</strong> 速度暴涨 5 倍且省显存，精度仅小幅回落；而单纯的 <strong>Local Attention</strong> 虽然快但精度掉得最多！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 7: 互动自测题与高频简答题
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="5.7 互动自测与期末高频题"><span class="sec-num">5.7</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 在一层标准的 Self-Attention 模块中（不含多头输出 $W^O$），真正需要通过梯度下降学习的参数是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 输入矩阵 $I$ 和注意力矩阵 $A'$</button>
+              <button class="quiz-opt" data-val="B">B. 三个线性变换矩阵 $W^q, W^k, W^v$</button>
+              <button class="quiz-opt" data-val="C">C. Softmax 的指数底数 $e$ 与输出矩阵 $O$</button>
+              <button class="quiz-opt" data-val="D">D. 每个词两两之间的固定权重表</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P21！$Q, K, V, A, A', O$ 都是前向计算过程中根据当前输入动态算出来的中间结果，整层唯一需要学习的参数就是 $W^q, W^k, W^v$。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 为什么 Transformer 必须额外引入 Positional Encoding（位置编码）？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 为了把计算复杂度从 $O(N^2)$ 降到 $O(N)$</button>
+              <button class="quiz-opt" data-val="B">B. 为了防止 Decoder 在训练时偷看未来的词</button>
+              <button class="quiz-opt" data-val="C">C. 因为 Self-Attention 把输入视作无序向量集合，本身不含任何词序位置信息</button>
+              <button class="quiz-opt" data-val="D">D. 为了替代 Layer Normalization 稳定数值分布</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P24！不加位置编码时，Self-Attention 对输入顺序不敏感（天涯若比邻），必须通过 $\mathbf{a}^i + \mathbf{e}^i$ 注入位置信息。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 关于 Self-Attention 与 CNN 的关系（课件 P29–P31），下列哪项说法是<strong>正确</strong>的？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. CNN 可看作感受野受限的简化版 Self-Attention；数据量少时 CNN 常胜出，数据量极大时 Self-Attention/ViT 反超</button>
+              <button class="quiz-opt" data-val="B">B. Self-Attention 是 CNN 的特殊子集，因此任何数据量下 CNN 上限都更高</button>
+              <button class="quiz-opt" data-val="C">C. CNN 的归纳偏置比 Self-Attention 更弱，所以数据少时更容易过拟合</button>
+              <button class="quiz-opt" data-val="D">D. Self-Attention 只能处理文本，不能处理图像</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P29–P31！$CNN \subset \text{Self-Attention}$：CNN 归纳偏置强（固定局部感受野），少数据抗过拟合能力强；大数据（如 100M–300M JFT）下模型弹性更大的 ViT 反超 ResNet。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 在 Transformer Decoder 的 Cross-Attention（交叉注意力）层中，$Q, K, V$ 分别来自哪里？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. $Q, K, V$ 全部来自 Encoder 的输出</button>
+              <button class="quiz-opt" data-val="B">B. $Q, K, V$ 全部来自 Decoder 的 Masked Self-Attention</button>
+              <button class="quiz-opt" data-val="C">C. $Q, K$ 来自 Encoder，$V$ 来自 Decoder</button>
+              <button class="quiz-opt" data-val="D">D. $Q$ 来自 Decoder，$K$ 和 $V$ 来自 Encoder 的输出</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P44–P46（绿圈 Q、双蓝圈 K &amp; V）！解码器提出当前要翻什么字的查询 $Q$，去编码器提供的源文索引 $K$ 和内容 $V$ 里加权提取信息。</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 在 Linformer 中，为了降低注意力矩阵维度，只把 Key 和 Value 从 $N$ 压缩成 $K \ll N$，<strong>不压缩 Query</strong>，根本原因是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. Query 矩阵无法做线性变换</button>
+              <button class="quiz-opt" data-val="B">B. 压缩 Query 会直接改变输出序列的长度（每个 Query 对应一个输出向量）</button>
+              <button class="quiz-opt" data-val="C">C. 压缩 Query 会导致 Softmax 分母为 0</button>
+              <button class="quiz-opt" data-val="D">D. Query 只占极少显存，压缩了也没有收益</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P71！输出 $O$ 的列数（序列长度）严格等于 Query 的数量 $N$，如果压缩 Query 就无法一一对应原来的每个位置输出。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 只要把 Beam Search 的束宽 $k$ 调得足够大，在机器翻译、故事续写、开放聊天等所有 NLP 生成任务中，生成质量就一定会越来越好。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>对应课件 P57（<em>The Curious Case of Neural Text Degeneration</em>）。在翻译、语音识别等答案相对确定的任务上 Beam Search 很好；但在开放式续写/对话任务中，一味选最高概率会导致严重重复与平淡退化，反而需要引入适当的随机采样。</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 线性注意力通过改变矩阵乘法顺序 $V(K^T Q) \to (V K^T) Q$，当且仅当序列长度 $N$ 远大于特征维度 $d$ 时，计算量 $2d'dN$ 才会显著低于标准的 $(d+d')N^2$。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P76–P78！假设 $d'=d$，两者比值为 $\frac{2dN^2}{2d^2 N} = \frac{N}{d}$。若 $N &lt; d$（序列极短、维度很大），反而先算 $K^T Q$ 更划算！</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 请简述 Transformer Decoder 中「Masked Self-Attention」的作用，以及训练阶段为何会产生「Exposure Bias（暴露偏差）」？如何缓解？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>Masked Self-Attention 的作用</strong>：Decoder 在推理时采用自回归（Autoregressive）逐字生成，第 $t$ 步只能看到 $1 \dots t$ 的已生成内容，看不到未来词。训练时为了并行计算会一次性输入整句目标序列，因此必须在注意力矩阵中将未来位置（$j &gt; i$）遮蔽为 $-\infty$（Softmax 后权重为 0），防止模型“偷看未来答案”，保证训练与推理信息流一致。</li>
+                  <li><strong>Exposure Bias（暴露偏差）的成因</strong>：训练阶段采用 Teacher Forcing，每步输入 Decoder 的总是完美的 Ground Truth；而测试阶段每步输入的是模型自己上一步的预测结果。一旦测试时某一步预测出错，误差就会带入后续输入，引发未见过分布的连锁雪崩（一步错、步步错）。</li>
+                  <li><strong>缓解方案</strong>：使用 <strong>Scheduled Sampling / Parallel Scheduled Sampling</strong>，在训练阶段按一定概率把部分 Ground Truth 输入替换成模型自己预测的（可能出错的）词，提前让模型适应噪声输入。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 为什么 Transformer 选用 Layer Normalization 而不是像 CNN 那样首选 Batch Normalization？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>统计维度不同</strong>：Batch Norm 跨同一 Batch 内不同样本对同一通道求均值方差；Layer Norm 只在<strong>单个样本（单个 token 向量）内部的所有特征维度</strong>上求均值方差。</li>
+                  <li><strong>适配变长序列</strong>：NLP/语音中不同句子的长度差异很大，同一位置在不同样本中语义完全不同且末尾有大量 Padding，跨 Batch 统计极不稳定；而 Layer Norm 完全独立于 Batch 大小与序列长度，训练和测试行为完全一致，天然契合 Transformer 与大模型。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 综合计算/论述 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末论述 10</span> 列出至少四种降低 Self-Attention $O(N^2)$ 复杂度的高效注意力思路，并各举一个代表模型，说明其中“改矩阵乘法顺序”思路的核心障碍与破解方法。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>五种思路与代表</strong>：① 人类先验稀疏（Local / Global / Longformer / Big Bird）；② 相似度聚类只算同簇（Reformer / Routing Transformer）；③ 可学习稀疏模式（Sinkhorn Sorting Network）；④ 低秩压缩 Key/Value（Linformer）；⑤ 改变矩阵乘法结合顺序（Linear Transformer / Performer）。</li>
+                  <li><strong>改乘法顺序的核心障碍</strong>：将 $V \cdot \text{softmax}(K^T Q)$ 改为 $(VK^T)Q$ 时，中间夹着非线性的指数函数 $\exp(\mathbf{q}^T \mathbf{k})$，破坏了矩阵乘法结合律。</li>
+                  <li><strong>破解方法</strong>：借助核函数/随机特征映射 $\phi(\cdot)$ 做近似分解 $\exp(\mathbf{q}^T \mathbf{k}) \approx \phi(\mathbf{q})^T \phi(\mathbf{k})$，拆开后即可先算 $V \phi(K)^T \in \mathbb{R}^{d'\times d}$，再右乘 $\phi(Q)$，在 $N \gg d$ 时将复杂度从 $O(N^2 d)$ 降至 $O(N d^2)$。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap04.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 4 RNN 与 LSTM</a>
+          <a href="../index.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">📚 返回全书总览</a>
+          <a href="chap06.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;background:var(--primary);color:#fff;border-color:var(--primary);">下一章：Chap 6 ELMo、BERT 与 GPT →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap05-widgets.js"></script>
+</body>
+</html>

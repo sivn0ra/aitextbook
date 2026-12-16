@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 7 Fine-tuning 与 Prompt · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap07" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第七章 · 驾驭大语言模型 · 对应原课件 73 页</div>
+          <h1 class="chapter-title">Chap 7：Fine-tuning 与 Prompt（专才微调 vs 通才提示）</h1>
+          <p class="chapter-subtitle">
+            拿到一个预训练好的大语言模型，究竟该花算力微调它成为单一领域的“专才”，还是磨练提示词驾驭它成为全能“通才”？本章系统拆解参数高效微调（PEFT）三大流派与 LoRA 零延迟数学原理，以及提示工程五大实战武器——CoT、ICL、ToT/GoT、RAG 与多智能体辩论！
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 36 分钟 · 速通约 8 分钟</span>
+            <span class="meta-chip">🧪 内置 2 个大型综合交互实验 + 9 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末超高频核心章（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇铺垫与故事，仅保留<strong>专才/通才对比、PEFT 三大流派表、LoRA 公式与初始化考点、Prompt 五大招式（CoT/ICL/ToT/GoT/RAG/多模型）与自测题</strong>。点右上角可切回「📖 精读模式」。
+        </div>
+
+        <!-- 全章考前速通核心总览卡 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 专才 vs 通才</h4>
+              <p><strong>专才（Fine-tuning）</strong>改模型权重，单一任务有机会赢通才；<strong>通才（Prompt）</strong>改输入方式，免重训快速开发新功能。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. PEFT 三大流派</h4>
+              <p><strong>加法式</strong>（Adapter / Prefix / Prompt / P-Tuning）、<strong>选择式</strong>（BitFit / DiffPruning）、<strong>重参数化</strong>（<strong>LoRA / QLoRA</strong>），外加混合式。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. LoRA 封神核心</h4>
+              <p>冻结 $W_0$，加低秩旁路 $W = W_0 + \alpha BA$（$r \ll d$），<strong>$A$ 随机初始化、$B$ 全零初始化</strong>，推理直接合并矩阵，<strong>零额外推理延迟</strong>！</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. 咒语与 ICL 反转</h4>
+              <p><strong>CoT</strong>（“Let's think step by step”）大幅提分；<strong>ICL</strong> 不更新参数，但 2023 实验证明超大模型（PaLM-540B）在翻转标签时会“答错”，说明确实<strong>部分读懂了范例</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. 思维演进四阶梯</h4>
+              <p><strong>CoT</strong>（单链）→ <strong>Self-Consistency</strong>（多次采样投票）→ <strong>ToT</strong>（树状分支剪枝）→ <strong>GoT</strong>（图结构：<strong>聚合 + 循环细化 + 回溯</strong>）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. 工具与多模型协作</h4>
+              <p><strong>RAG</strong> 检索外部知识库治幻觉；<strong>写代码</strong>治算术弱项；<strong>FrugalGPT / 角色团队 / 辩论 + 裁判</strong>实现多模型协作（警惕“为反对而反对”）。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: 专才 vs 通才 & 为什么需要 PEFT (P6-P20)
+             ================================================================ -->
+        <h2 id="sec-two-paths" data-toc="7.1 专才微调 vs 通才提示与 PEFT 动机"><span class="sec-num">7.1</span> 驾驭大模型的两条路线：专才（Fine-tuning）vs 通才（Prompt）（对应 P6–P20）</h2>
+
+        <p>
+          面对一个预训练好的大语言模型，学术界与工业界形成了<strong>两种截然不同的期待</strong>（P7–P13）：
+        </p>
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>对比维度</th>
+                <th>路线一：打造「专才」（<span class="term" data-term="fine-tuning">Fine-tuning</span>，如 BERT）</th>
+                <th>路线二：驾驭「通才」（<span class="term" data-term="prompt-engineering">Prompt</span>，如 ChatGPT）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>核心哲理（P12）</strong></td>
+                <td><strong>“训练自己的模型”</strong>（改变模型参数去适应任务）</td>
+                <td><strong>“改变自己来强化模型”</strong>（优化提问方式激发通用潜能）</td>
+              </tr>
+              <tr>
+                <td><strong>是否更新模型权重</strong></td>
+                <td>✅ 是（需要下游有标注数据 + 有监督训练）</td>
+                <td>❌ 否（参数完全冻结，仅靠前向推理）</td>
+              </tr>
+              <tr>
+                <td><strong>核心优势</strong></td>
+                <td>在特定单一任务上精度高，<strong>有机会以小模型赢过大通才</strong></td>
+                <td><strong>只需重写 Prompt 就能秒级开发新功能</strong>，免写训练代码</td>
+              </tr>
+              <tr>
+                <td><strong>主要局限</strong></td>
+                <td>全量微调显存/存储成本极高（100 个任务要存 100 个完整模型）</td>
+                <td>受限于上下文长度、提示词敏感、私有领域专业知识可能不足</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>7.1.1 全量微调的痛点 → <span class="term" data-term="peft">PEFT（参数高效微调）</span> 的诞生（P14–P20）</h3>
+        <p class="deep-only">
+          回忆 BERT 的“预训练（MLM 15%：80% <code>[MASK]</code> / 10% 随机词 / 10% 原词 + NSP 50%/50%）+ 微调”范式：遵循<strong>最小架构改变原则</strong>，主体不动、只换顶部任务“帽子”。但在大模型动辄数十亿、上千亿参数的时代，<strong>全量微调（Full Fine-tuning）</strong>面临两大绝境：
+        </p>
+        <ul>
+          <li><strong>训练与存储爆炸</strong>：100 个业务场景如果全量微调，就要在硬盘和显存里存 <strong>100 份完整的大模型副本</strong>（P20）！</li>
+          <li><strong>简单冻结前面几层效果不好</strong>（P18）：只微调靠近输出的后几层，模型适配能力太弱，精度显著掉点。</li>
+        </ul>
+        <p>
+          破局之道便是 <strong>PEFT（Parameter-Efficient Fine-Tuning，参数高效微调）</strong>：<strong>冻结庞大的预训练主模型，只训练极少量（0.01% ~ 5%）的新增参数或原模型参数子集！</strong>100 个任务只需存 <strong>1 份共享大模型 + 100 个几 MB 的小插件</strong>！
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap07/slide20_peft_storage.png" alt="课件 P20 全量微调 vs PEFT 存储部署成本对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P20</span>
+            <strong>为什么工业界疯抢 PEFT？（点击放大）</strong>：左侧全量微调，100 个任务就要存 100 个庞然大物；右侧 PEFT，只需保存 1 个共享底座语言模型 + 100 个极轻量的任务插件（Adapter / LoRA）！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: PEFT 三大流派与 LoRA 深拆 (P21-P33)
+             ================================================================ -->
+        <h2 id="sec-peft" data-toc="7.2 PEFT 三大流派与 LoRA 数学详解"><span class="sec-num">7.2</span> 参数高效微调（PEFT）全景拆解：三大流派与 LoRA 封神之路（对应 P21–P33）</h2>
+
+        <p>
+          课件 P21–P22 将主流 PEFT 技术系统归纳为<strong>三大核心流派</strong>（外加融会贯通的<strong>混合式 Hybrid</strong>）：
+          <strong>① 加法式（Additive）</strong>、<strong>② 选择式（Selective）</strong>、<strong>③ 重参数化（Reparameterization）</strong>。先看这张期末必背的“七大 PEFT 落点总图”：
+        </p>
+
+        <div class="figure-card exam-highlight">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap07/slide22_peft_taxonomy_map.png" alt="课件 P22 PEFT 七大方法在 Transformer 中的挂载位置全景图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P22</span>
+            <strong>PEFT 终极藏宝图（期末必背！）</strong>：一张图标清 7 大方法分别挂在 Transformer 的哪个位置——① <strong>LoRA</strong> 与 ② <strong><span class="term" data-term="qlora">QLoRA</span></strong>（4-bit 量化 + LoRA）旁路加在权重矩阵上；③ <strong>Adapter</strong> 串行插在模块内部；④ <strong>Prefix Tuning</strong>、⑤ <strong>Prompt Tuning</strong>、⑥ <strong>P-Tuning</strong>（LSTM 编码器）在输入嵌入端拼接；⑦ <strong>P-Tuning V2</strong> 把提示拓展到多个 $N$ 层内部！
+          </div>
+        </div>
+
+        <h3>7.2.1 流派一：加法式方法（Additive PEFT，P23–P29）</h3>
+        <p>核心思想：冻结原模型，在网络内部或输入端<strong>新增少量可训练层或虚拟提示向量</strong>。</p>
+        <ol>
+          <li>
+            <strong><span class="term" data-term="adapter-tuning">Adapter Tuning（适配器微调，Google 2019，P23）</span></strong>：
+            在 Transformer 层的 Self-Attention 与 FFN 之后串行插入小型瓶颈网络（<strong>下投影降维 → 非线性激活 → 上投影升维 + 残差连接</strong>）。每任务仅需约 <strong>3.6% 参数</strong>即可媲美全量微调；但致命缺点是<strong>增加了网络深度，拖慢了推理速度（Inference Latency ↑）</strong>！
+          </li>
+          <li>
+            <strong><span class="term" data-term="prefix-tuning">Prefix Tuning</span> vs <span class="term" data-term="prompt-tuning">Prompt Tuning</span>（软提示家族，P24–P28）</strong>：
+            手工写离散提示词（Hard Prompt）“易理解但难优化”，于是干脆把前缀映射到连续向量空间用梯度下降直接学！两者核心代码区别（P26–P27 必考！）：
+            <ul>
+              <li><strong>Prefix Tuning（~0.1% 参数）</strong>：在 Transformer 的<strong>每一层（$L$ 层）输入前都独立拼接</strong>该层专属前缀 <code>[L, P, H]</code>；训练时先过一个辅助 MLP 稳住梯度，<strong>测试时丢弃 MLP 只留 Prefix</strong>；表达能力强，擅长<strong>复杂生成任务</strong>。</li>
+              <li><strong>Prompt Tuning（~0.01% 参数）</strong>：只在最底层的输入词嵌入前<strong>全局拼接一次</strong> <code>[P, H]</code>，后面各层正常计算不再插入！参数极省、训练更稳定，但表达能力较弱，适合<strong>中低数据量的简单分类任务</strong>。</li>
+              <li><strong>调优秘籍（P28）</strong>：初始化极其关键（<strong>任务相关词 &gt; 真实词激活 &gt; 随机初始化</strong>）；最佳前缀长度因任务而异（有的约 10 token，有的约 200 token）。</li>
+            </ul>
+          </li>
+          <li>
+            <strong><span class="term" data-term="p-tuning">P-Tuning（P29）</span></strong>：
+            直击 Prompt Tuning 的两大痛点——① <strong>Discreteness（离散性）</strong>：直接随机初始化软提示极易陷入局部最优；② <strong>Association（关联性）</strong>：各虚拟提示词各自孤立，学不到彼此依赖。解决方案：引入可训练的 <strong>BiLSTM + MLP 作为 Prompt Encoder</strong>（$h_i = \text{MLP}([\overrightarrow{h_i}:\overleftarrow{h_i}])$），先让提示词彼此交流再喂给大模型！
+          </li>
+        </ol>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap07/slide23_adapter_structure.png" alt="课件 P23 Adapter 瓶颈结构与伪代码" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P23</span>
+              <strong>Adapter 串行瓶颈结构</strong>：左侧伪代码显示原层固定后，串行接上“下投影→上投影+残差”；正因为串在主干路上，推理时必须多算这几层，产生额外延迟。
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap07/slide29_ptuning_encoder.png" alt="课件 P29 P-Tuning 双向 LSTM 提示编码器" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P29</span>
+              <strong>P-Tuning 提示编码器</strong>：虚拟提示 <code>[P₀]...[Pₘ]</code> 先过双向 LSTM + MLP 编码成相互关联的连续向量 $h_0 \dots h_m$，再与真实词嵌入交错拼进大模型。
+            </div>
+          </div>
+        </div>
+
+        <h3>7.2.2 流派二：选择式方法（Selective PEFT，P30）</h3>
+        <p>核心思想：不加任何新模块，直接从原模型参数里<strong>只挑极小一部分解冻微调</strong>。</p>
+        <ul>
+          <li><strong><span class="term" data-term="bitfit">BitFit</span></strong>：只微调全网所有的<strong>偏置项（biases）</strong>！参数量仅 <strong>0.04%–0.1%</strong>，适合低/中等数据量的简单分类任务，但在大数据复杂任务上表达能力偏弱。</li>
+          <li><strong><span class="term" data-term="diff-pruning">DiffPruning</span></strong>：为权重增量 $\Delta W$ 额外学习一个稀疏 0/1 二值掩码 $\text{mask}(z)$，实际更新量为 $\delta = \Delta W \odot \text{mask}(z)$，只更新最关键的稀疏权重位置。</li>
+        </ul>
+
+        <h3>7.2.3 流派三：重参数化王者——<span class="term" data-term="lora">LoRA（Low-Rank Adaptation，P31–P33）</span></h3>
+        <p>
+          Adapter 会拖慢推理，Prompt 类方法难训练且吃掉宝贵的序列长度，有没有一种方法<strong>既省参数、效果又好、还完全不增加推理时间</strong>？
+        </p>
+        <p>
+          <strong>LoRA 的理论灵感（P31）</strong>：大模型虽然参数极其庞大（过参数化），但适配某个特定任务时真正起决定作用的更新量其实落在一个极小的<strong><span class="term" data-term="intrinsic-dimension">低内在本质维度（Low Intrinsic Dimension）</span></strong>子空间里！因此，无需更新整个巨大的 $d_{\text{out}} \times d_{\text{in}}$ 权重增量矩阵 $\Delta W$，只需把它分解为两个极瘦长的<strong>低秩矩阵 $B$ 和 $A$ 的乘积</strong>！
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap07/slide32_lora_architecture.png" alt="课件 P32 LoRA 低秩分解结构与推理零延迟合并" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P32</span>
+            <strong>LoRA 核心架构图（必考！）</strong>：左侧蓝框预训练权重 $W_0$ 纹丝不动（冻结），右侧橙色旁路先经 $A \in \mathbb{R}^{r \times d_{\text{in}}}$ 降维到极小的秩 $r$，再经 $B \in \mathbb{R}^{d_{\text{out}} \times r}$ 升维回来，乘缩放因子 $\alpha$ 后与主路相加。<strong>推理部署前直接合并成 $W = W_0 + \alpha BA$，完全零额外延迟！</strong>
+          </div>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：LoRA 低秩重参数化与工程初始化铁律（对应 P32–P33）</span>
+            <span class="tag-badge tag-exam">压轴计算+简答</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：不直接改大矩阵 $W_0$，在旁边并联一条“先压扁到 $r$ 维、再还原回原维度”的超薄小路 $BA$；训练完直接把两条路加合成一个新矩阵 $W$，推理速度和原模型一模一样！
+          </div>
+          <div class="formula-math">
+            $$\mathbf{h} = W_0 \mathbf{x} + \Delta W \mathbf{x} = W_0 \mathbf{x} + \frac{\alpha}{r}\, B A \mathbf{x}$$
+            $$\text{其中 } W_0 \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}},\quad A \in \mathbb{R}^{r \times d_{\text{in}}},\quad B \in \mathbb{R}^{d_{\text{out}} \times r},\quad r \ll \min(d_{\text{in}}, d_{\text{out}})$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>参数量骤降</strong>：从 $d_{\text{out}} \cdot d_{\text{in}}$ 降至 <strong>$r \cdot (d_{\text{in}} + d_{\text{out}})$</strong>（仅 ~0.1%–5%）</div>
+            <div class="symbol-item"><strong>⚠️ 初始化必考（P33）</strong>：$A$ 用高斯随机初始化，$B$ 必须<strong>全零初始化</strong>，确保训练第 0 步 $\Delta W = BA = 0$，不破坏预训练知识！</div>
+            <div class="symbol-item"><strong>主要挂载位置</strong>：Transformer 的注意力投影矩阵 $W_q, W_k, W_v$（及 $W_o$）</div>
+            <div class="symbol-item"><strong>部署零开销</strong>：推理前直接算好 $W_{\text{merged}} = W_0 + \frac{\alpha}{r}BA$，不改架构、零延迟</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：LLaMA-7B 单层 $4096 \times 4096$ 矩阵应用 LoRA ($r=8$) 参数量手算</summary>
+            <div class="worked-body">
+              <p>假设某 Transformer 投影矩阵 $W_q$ 尺寸为 $d_{\text{in}} = 4096,\ d_{\text{out}} = 4096$，取 LoRA 秩 $r = 8$：</p>
+              <ol>
+                <li><strong>全量微调参数量</strong>：$4096 \times 4096 = \mathbf{16,777,216}$（约 1678 万参数）。</li>
+                <li><strong>LoRA 旁路参数量</strong>：$r \times (d_{\text{in}} + d_{\text{out}}) = 8 \times (4096 + 4096) = \mathbf{65,536}$（仅 6.55 万参数）。</li>
+                <li><strong>压缩比例</strong>：$\frac{65,536}{16,777,216} = \frac{1}{256} \approx \mathbf{0.39\%}$！参数量直降 <strong>256 倍</strong>，却在大小模型上都接近全量微调精度！</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <!-- 互动实验 1：PEFT 三大流派对比 & LoRA 参数计算器 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：PEFT 流派对比器 &amp; LoRA 秩 $r$ 参数节省实时计算器</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            支持双标签切换：① <strong>PEFT 7 大方法全景对比卡</strong>（一眼看懂参数量、是否增推理延迟、适用任务）；② <strong>LoRA 低秩实时计算器</strong>（拖动矩阵维度 $d$ 与秩 $r$，实时可视化矩阵胖瘦与显存暴降幅度！）。
+          </div>
+          <div id="lab-peft-lora"></div>
+        </div>
+
+        <!-- PEFT 方法横向总表 -->
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>PEFT 方法</th>
+                <th>所属流派</th>
+                <th>微调参数比例</th>
+                <th>额外推理延迟</th>
+                <th>核心特点与适用场景</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Adapter Tuning</strong></td>
+                <td>加法式 (Additive)</td>
+                <td>~3.6%</td>
+                <td>❌ 有（串行增深）</td>
+                <td>插在 Transformer 层内，精度高但拖慢推理</td>
+              </tr>
+              <tr>
+                <td><strong>Prefix Tuning</strong></td>
+                <td>加法式 (Additive)</td>
+                <td>~0.1%</td>
+                <td>⚠️ 占序列长度</td>
+                <td>每层前加前缀 + 训练用 MLP，擅长复杂生成任务</td>
+              </tr>
+              <tr>
+                <td><strong>Prompt Tuning</strong></td>
+                <td>加法式 (Additive)</td>
+                <td>~0.01%</td>
+                <td>⚠️ 占序列长度</td>
+                <td>仅输入层加一次软提示，最省参稳定，适合简单分类</td>
+              </tr>
+              <tr>
+                <td><strong>P-Tuning / V2</strong></td>
+                <td>加法式 (Additive)</td>
+                <td>~0.1%–3%</td>
+                <td>⚠️ 占序列长度</td>
+                <td>BiLSTM+MLP 编码器解决离散性与提示词关联问题</td>
+              </tr>
+              <tr>
+                <td><strong>BitFit / DiffPruning</strong></td>
+                <td>选择式 (Selective)</td>
+                <td>~0.04%–0.1%</td>
+                <td>✅ 无</td>
+                <td>只调偏置或稀疏掩码，简单任务好用，大数据上限低</td>
+              </tr>
+              <tr>
+                <td><strong>LoRA / QLoRA</strong></td>
+                <td><strong>重参数化</strong></td>
+                <td><strong>~0.1%–5%</strong></td>
+                <td><strong>✅ 零延迟（可合并）</strong></td>
+                <td>不改架构、不占序列长度、大小模型通吃，<strong>工业界绝对主流</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: 通才 GPT 五大提示工程招式 (P34-P73)
+             ================================================================ -->
+        <h2 id="sec-prompt" data-toc="7.3 驾驭通才：提示工程五大核心武器"><span class="sec-num">7.3</span> 驾驭通才（Prompt Engineering）：五大核心实战武器（对应 P34–P73）</h2>
+
+        <p>
+          如果不修改任何权重参数，怎么把 ChatGPT / GPT-4 这类“通才”压榨到极致？课件总结了<strong>五大核心武器</strong>：
+          <strong>① 神奇咒语 → ② 提供额外信息与范例 → ③ 拆分任务与思维组合拳 → ④ 使用工具 → ⑤ 多模型协作与辩论</strong>。
+        </p>
+
+        <h3>7.3.1 武器一：神奇咒语与 <span class="term" data-term="cot">Chain of Thought（CoT 思维链，P36–P42）</span></h3>
+        <ul>
+          <li><strong>“Let's think step by step”（Zero-shot CoT，P36）</strong>：只需在数学应用题末尾加一句“让我们一步一步思考”，InstructGPT（text-davinci-002）的准确率就从 <strong>17.7% 暴涨至 78.7%</strong>！同类咒语在 GPT-4 看图（多模态视觉推理，P37）上也有效。</li>
+          <li><strong>先解释再回答 &gt; 直接给答案（P38–P39）</strong>：由于大模型是自回归逐字生成，先让它写出分析理由，后续预测答案时就能把前面的分析当作“草稿纸”上下文，准确率显著提升！</li>
+          <li><strong>情绪激励与指令规范（P40–P42）</strong>：研究发现给模型“情绪价值/重要性强调”（如“这对我的职业生涯至关重要”）、少写客套话（无需 <code>please/thank you</code>）、多用正向指令 <code>do</code> 少用 <code>don't</code>、甚至悬赏 <code>tip $xxx</code> 都有统计增益；更进阶的做法是用<strong>强化学习（RL，P42）</strong>让 AI 自动搜索人类看不懂但效果拔群的“超级咒语”！</li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap07/slide36_cot_benchmark.png" alt="课件 P36 Chain of Thought 咒语准确率暴涨对比表" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P36</span>
+            <strong>思维链（CoT）的惊人威力</strong>：不加任何咒语（Zero-shot）准确率仅 <code>17.7%</code>，仅仅加一句 <code>Let's think step by step.</code> 就飙升至 <code>78.7%</code>！其本质原理（P55）：把一步到位的“直接猜答案”拆成“列式 → 计算 → 答案”，用生成的中间 token 充当外部工作记忆！（注：对已内置代码/计算器工具的 GPT-4 提升幅度相对变小。）
+          </div>
+        </div>
+
+        <h3>7.3.2 武器二：提供额外信息与 <span class="term" data-term="icl">In-Context Learning（ICL 上下文学习，P44–P49）</span></h3>
+        <p>
+          除了讲清楚前提条件（P44）、补充模型训练截止日期之后的新知识（P45，甚至塞进一本冷门语言 <strong>Kalamang 语语法书</strong> 就能直接翻译从未见过的濒危语言，P49！），最核心的技术是在 Prompt 里给出几个“输入 → 输出”示范例子，即 <strong>In-Context Learning（ICL / Few-shot）</strong>——<strong>全程没有任何模型权重被更新！</strong>
+        </p>
+
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🔥 期末高频科研反转：大模型到底“真的看懂”范例了吗？（P46–P48） <span class="tag-badge tag-exam">高阶考点</span></div>
+          <ul>
+            <li><strong>2022 年早期认知（arXiv:2202.12837，P47）</strong>：研究者把情感分析范例里的“正面/负面”标签全部故意写反，发现当时中小模型的预测准确率几乎没掉——于是认为“模型根本没看懂范例逻辑，只是借范例对齐输出格式”。</li>
+            <li><strong>2023 年反转结论（arXiv:2303.03846，P48）</strong>：在超大规模模型（<strong>PaLM-540B、InstructGPT text-davinci-002</strong>）上重做翻转标签实验，当错误范例比例升到 100% 时，最强模型的准确率竟然<strong>跌到 20%–35%（低于随机猜测 50%，真的按你的错误规律“答错”了！）</strong>。这证明：<strong>足够强大的大模型确实能够覆盖原有先验、真正部分“读懂”上下文范例！</strong></li>
+          </ul>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap07/slide48_icl_flipped_labels.png" alt="课件 P48 超大模型在翻转标签实验中的 ICL 表现" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P48</span>
+            <strong>Larger language models do in-context learning differently</strong>：横轴是翻转错误标签比例（0% → 100%）。小模型（浅色线）几乎不受影响仍维持在 50% 以上，而超大的 <code>PaLM-540B</code> 和 <code>text-davinci-002</code> 狠狠跌破 50% 黑圈——铁证它们真的在按你给的范例实时推理！
+          </div>
+        </div>
+
+        <h3>7.3.3 武器三：拆分任务与思维组合拳——<span class="term" data-term="self-consistency">Self-Consistency</span>、ToT 与 GoT（P50–P59）</h3>
+        <p>
+          为什么问大模型同一个数学题，每次答案都不一样？因为语言模型解码时在词表概率分布上“<strong>投骰子（随机采样）</strong>”（如输入 <code>北京大</code> → 50% 抽中 <code>学</code>、25% 抽中 <code>车</code>，P51）。把<strong>“随机多路采样 + 复杂任务拆步 + 模型自我检查（如鸡兔同笼验算 20+20=40≠35，验证远比求解简单，P56）”</strong>打成组合拳，就演化出推理增强四阶梯：
+        </p>
+
+        <!-- 自绘高清 SVG：CoT -> Self-Consistency -> ToT -> GoT 演进 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 228" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="a7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+                <marker id="a7g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+                </marker>
+              </defs>
+
+              <!-- 1. CoT -->
+              <rect x="10" y="14" width="182" height="200" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="101" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#2563eb">① CoT（思维链）</text>
+              <text x="101" y="52" text-anchor="middle" font-size="10" fill="#64748b">单线分步拆解</text>
+              <circle cx="101" cy="76" r="11" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+              <text x="101" y="80" text-anchor="middle" font-size="10" font-weight="700" fill="#1e3a8a">问</text>
+              <line x1="101" y1="87" x2="101" y2="105" stroke="#475569" stroke-width="1.4" marker-end="url(#a7)"/>
+              <circle cx="101" cy="118" r="11" fill="#eff6ff" stroke="#2563eb"/>
+              <text x="101" y="122" text-anchor="middle" font-size="10" font-weight="700" fill="#1e3a8a">步1</text>
+              <line x1="101" y1="129" x2="101" y2="147" stroke="#475569" stroke-width="1.4" marker-end="url(#a7)"/>
+              <circle cx="101" cy="160" r="11" fill="#eff6ff" stroke="#2563eb"/>
+              <text x="101" y="164" text-anchor="middle" font-size="10" font-weight="700" fill="#1e3a8a">步2</text>
+              <line x1="101" y1="171" x2="101" y2="187" stroke="#475569" stroke-width="1.4" marker-end="url(#a7)"/>
+              <rect x="73" y="189" width="56" height="18" rx="6" fill="#2563eb"/>
+              <text x="101" y="201" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">答案</text>
+
+              <!-- 2. Self-Consistency -->
+              <rect x="208" y="14" width="188" height="200" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="302" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#d97706">② Self-Consistency</text>
+              <text x="302" y="52" text-anchor="middle" font-size="10" fill="#64748b">多链独立采样 + 多数投票</text>
+              <circle cx="302" cy="72" r="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+              <text x="302" y="76" text-anchor="middle" font-size="9.5" font-weight="700" fill="#92400e">问</text>
+              <!-- 3 paths -->
+              <line x1="295" y1="81" x2="250" y2="105" stroke="#d97706" stroke-width="1.3" marker-end="url(#a7)"/>
+              <line x1="302" y1="82" x2="302" y2="105" stroke="#d97706" stroke-width="1.3" marker-end="url(#a7)"/>
+              <line x1="309" y1="81" x2="354" y2="105" stroke="#d97706" stroke-width="1.3" marker-end="url(#a7)"/>
+              <circle cx="246" cy="116" r="9" fill="#fffbeb" stroke="#d97706"/>
+              <circle cx="302" cy="116" r="9" fill="#fffbeb" stroke="#d97706"/>
+              <circle cx="358" cy="116" r="9" fill="#fffbeb" stroke="#d97706"/>
+              <line x1="246" y1="125" x2="246" y2="145" stroke="#d97706" stroke-width="1.3" marker-end="url(#a7)"/>
+              <line x1="302" y1="125" x2="302" y2="145" stroke="#d97706" stroke-width="1.3" marker-end="url(#a7)"/>
+              <line x1="358" y1="125" x2="358" y2="145" stroke="#d97706" stroke-width="1.3" marker-end="url(#a7)"/>
+              <text x="246" y="160" text-anchor="middle" font-size="10.5" font-weight="800" fill="#16a34a">3</text>
+              <text x="302" y="160" text-anchor="middle" font-size="10.5" font-weight="700" fill="#e11d48">5</text>
+              <text x="358" y="160" text-anchor="middle" font-size="10.5" font-weight="800" fill="#16a34a">3</text>
+              <rect x="242" y="176" width="120" height="24" rx="7" fill="#d97706"/>
+              <text x="302" y="192" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">投票选出：答案 3</text>
+
+              <!-- 3. ToT -->
+              <rect x="412" y="14" width="192" height="200" rx="12" fill="var(--bg-elevated)" stroke="var(--teal-border)" stroke-width="1.4"/>
+              <text x="508" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0d9488">③ ToT（思维树）</text>
+              <text x="508" y="52" text-anchor="middle" font-size="10" fill="#64748b">树状分叉 + 评估剪枝</text>
+              <circle cx="508" cy="72" r="10" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.5"/>
+              <text x="508" y="76" text-anchor="middle" font-size="9.5" font-weight="700" fill="#115e59">根</text>
+              <line x1="500" y1="80" x2="458" y2="104" stroke="#0d9488" stroke-width="1.3" marker-end="url(#a7g)"/>
+              <line x1="516" y1="80" x2="558" y2="104" stroke="#0d9488" stroke-width="1.6" marker-end="url(#a7g)"/>
+              <circle cx="454" cy="114" r="10" fill="#fee2e2" stroke="#e11d48"/>
+              <text x="454" y="118" text-anchor="middle" font-size="10" font-weight="800" fill="#e11d48">✕</text>
+              <circle cx="562" cy="114" r="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+              <text x="562" y="118" text-anchor="middle" font-size="10" font-weight="800" fill="#16a34a">✓</text>
+              <line x1="556" y1="124" x2="534" y2="150" stroke="#0d9488" stroke-width="1.3" marker-end="url(#a7g)"/>
+              <line x1="568" y1="124" x2="584" y2="150" stroke="#0d9488" stroke-width="1.6" marker-end="url(#a7g)"/>
+              <circle cx="530" cy="160" r="9" fill="#fee2e2" stroke="#e11d48"/>
+              <text x="530" y="164" text-anchor="middle" font-size="9.5" font-weight="800" fill="#e11d48">✕</text>
+              <circle cx="586" cy="160" r="9" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+              <text x="586" y="164" text-anchor="middle" font-size="9.5" font-weight="800" fill="#16a34a">✓</text>
+              <rect x="434" y="182" width="148" height="22" rx="6" fill="#f0fdfa" stroke="#99f6e4"/>
+              <text x="508" y="197" text-anchor="middle" font-size="10" font-weight="700" fill="#0f766e">各分支独立，不能合并</text>
+
+              <!-- 4. GoT -->
+              <rect x="620" y="14" width="190" height="200" rx="12" fill="var(--bg-elevated)" stroke="var(--purple-border)" stroke-width="1.5"/>
+              <text x="715" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#7c3aed">④ GoT（思维图）</text>
+              <text x="715" y="52" text-anchor="middle" font-size="10" fill="#64748b">聚合 + 循环细化 + 回溯</text>
+              <circle cx="715" cy="72" r="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+              <line x1="707" y1="80" x2="672" y2="104" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#a7)"/>
+              <line x1="723" y1="80" x2="758" y2="104" stroke="#7c3aed" stroke-width="1.4" marker-end="url(#a7)"/>
+              <circle cx="668" cy="114" r="10" fill="#dcfce7" stroke="#16a34a"/>
+              <circle cx="762" cy="114" r="10" fill="#dcfce7" stroke="#16a34a"/>
+              <!-- Self loop refining -->
+              <path d="M 658 108 C 638 92, 640 132, 658 120" fill="none" stroke="#d97706" stroke-width="1.5" marker-end="url(#a7)"/>
+              <text x="644" y="140" text-anchor="middle" font-size="8.5" font-weight="700" fill="#b45309">细化</text>
+              <!-- Aggregating into one node -->
+              <line x1="675" y1="122" x2="707" y2="150" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#a7)"/>
+              <line x1="755" y1="122" x2="723" y2="150" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#a7)"/>
+              <circle cx="715" cy="160" r="12" fill="#7c3aed"/>
+              <text x="715" y="164" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">聚合</text>
+              <rect x="634" y="182" width="162" height="22" rx="6" fill="#f5f3ff" stroke="#ddd6fe"/>
+              <text x="715" y="197" text-anchor="middle" font-size="9.8" font-weight="700" fill="#6d28d9">任意图转换 · 集思广益</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘演进图</span>
+            <strong>从链 → 多链投票 → 树 → 图的推理进化（对应课件 P51–P59）</strong>：记住 <span class="term" data-term="got">GoT（Graph of Thoughts）</span> 超越 <span class="term" data-term="tot">ToT（Tree of Thoughts）</span> 的<strong>三大独门绝技</strong>（P59 必考！）：<strong>① 聚合（Aggregating）</strong>合并多条思路、<strong>② 循环/细化（Looping/Refining）</strong>原地反复打磨同一节点、<strong>③ 回溯（Backtracking）</strong>避开死胡同！另外课件 P54 还介绍了长文写作拆分法 <strong>Re³（先写大纲 → 分段扩写 → 摘要修订）</strong>。
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap07/slide58_tree_of_thoughts.png" alt="课件 P58 Tree of Thoughts 思维树" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P58</span>
+              <strong>Tree of Thoughts（ToT）</strong>：每一步产生多个候选思维草稿，让语言模型自己当“法官”打绿勾（继续展开）或红叉（果断剪枝），完美平衡“自由发挥”与“确定性输出”！
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap07/slide62_rag_workflow.png" alt="课件 P62 RAG 检索增强生成流程" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P62</span>
+              <strong>武器四核心：<span class="term" data-term="rag">RAG（检索增强生成）</span></strong>：遇到专业或最新问题时，先从网络或自建数据库检索出额外资料，再把资料与问题拼在一起送给语言模型生成准确回答！
+            </div>
+          </div>
+        </div>
+
+        <h3>7.3.4 武器四与武器五：使用工具（RAG + 写代码）与多模型协作（P60–P73）</h3>
+        <ul>
+          <li>
+            <strong>使用工具（P61–P64）</strong>：人类没有尖牙利爪却能称霸地球，靠的是发明工具；语言模型同样不擅长大数精确运算（如 <code>134,023,057,035</code>）和实时事实记忆，所以让它学会两大工具：
+            <ul>
+              <li><strong>检索外挂——RAG（P62）</strong>：外接企业私有库或搜索引擎，显著缓解幻觉与知识过时，无需重新训练模型即可更新知识！</li>
+              <li><strong>计算外挂——写程序（P63–P64）</strong>：让大模型写一段 Python 代码交给解释器执行，彻底根治算术翻车。</li>
+            </ul>
+          </li>
+          <li>
+            <strong><span class="term" data-term="multi-agent">多模型彼此讨论和帮助（Multi-Agent，P65–P73）</span></strong>：
+            <ul>
+              <li><strong>智能路由降本（FrugalGPT，P66）</strong>：用调度模型根据问题难度与成本，把简单活派给便宜小模型、难题派给昂贵强模型。</li>
+              <li><strong>角色扮演团队（P67）</strong>：“把一个人活成一个团队”——同一个大模型分别扮演 CEO、Project Manager、Programmer、User 协作交付完整软件项目！</li>
+              <li><strong>多模型辩论与交流拓扑（Exchange-of-Thought，P68–P73）</strong>：不同任务适合不同的讨论结构——<strong>Memory</strong>（全员可见）、<strong>Report</strong>（仅中心可见）、<strong>Relay</strong>（接力邻居可见）、<strong>Debate</strong>（同伴互见）；由<strong>裁判模型</strong>判断何时达成共识并停止讨论。⚠️ <strong>经典陷阱（P73）</strong>：若辩论提示设计不当，模型容易陷入<strong>“为反对而反对”</strong>的死循环，讨论停不下来！</li>
+            </ul>
+          </li>
+        </ul>
+
+        <!-- 互动实验 2：Fine-tuning vs Prompt 实战选型诊断器 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：Fine-tuning (PEFT) vs Prompting / RAG / Multi-Agent 实战选型诊断器</div>
+            <span class="figure-badge badge-lab">综合决策</span>
+          </div>
+          <div class="lab-desc">
+            根据你的真实项目约束（任务数量、标注数据量、知识时效性、延迟与推理复杂度）点选条件，诊断器将依据本章原理为你匹配最佳架构方案（Full FT / LoRA / Prompt+CoT / RAG / ToT+Agent）并给出避坑指南！
+          </div>
+          <div id="lab-ft-vs-prompt"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: 互动自测题与期末高频题 (10 题)
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="7.4 互动自测与期末高频题"><span class="sec-num">7.4</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 与 Adapter Tuning 和 Prefix Tuning 相比，LoRA 成为工业界最主流 PEFT 方法的最突出工程优势是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. LoRA 会把整个预训练模型的所有参数全部更新</button>
+              <button class="quiz-opt" data-val="B">B. LoRA 在推理时必须在序列最前面拼接 200 个虚拟 Token</button>
+              <button class="quiz-opt" data-val="C">C. LoRA 不需要任何有标注数据</button>
+              <button class="quiz-opt" data-val="D">D. LoRA 训练后可将低秩矩阵 $\alpha BA$ 直接合并回原权重 $W_0$，推理阶段完全不增加额外延迟且不占用序列长度</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P31–P32！Adapter 串行插入增加深度导致推理变慢，Prefix/Prompt 占用有效上下文长度；唯独 LoRA 可重参数化合并为 $W = W_0 + \alpha BA$，实现零额外推理延迟！</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 在 LoRA 的代码实现中（课件 P33），两个低秩矩阵 $A$（降维）和 $B$（升维）的标准初始化策略分别是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. $A$ 和 $B$ 全部初始化为 0</button>
+              <button class="quiz-opt" data-val="B">B. $A$ 用高斯随机初始化，$B$ 初始化为全 0（保证训练起点 $\Delta W = BA = 0$）</button>
+              <button class="quiz-opt" data-val="C">C. $A$ 和 $B$ 全部初始化为 1</button>
+              <button class="quiz-opt" data-val="D">D. $A$ 和 $B$ 都用大方差随机初始化，直接打乱预训练权重</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P33 代码截图！<code>lora_A = randn * 0.01</code>，<code>lora_B = zeros</code>，这样第 0 步时增量 $\Delta W = 0$，模型完全保留预训练好的初始能力，同时又能打破对称性正常回传梯度！</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 关于 Prefix Tuning 与 Prompt Tuning 的核心区别（课件 P25–P27），下列说法正确的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. Prefix Tuning 在 Transformer 每一层前都拼接独立可训练前缀（~0.1% 参数，擅长复杂生成）；Prompt Tuning 只在输入嵌入层拼接一次全局软提示（~0.01% 参数，适合简单分类）</button>
+              <button class="quiz-opt" data-val="B">B. Prefix Tuning 只微调模型中的 bias 参数</button>
+              <button class="quiz-opt" data-val="C">C. Prompt Tuning 的参数量比 Prefix Tuning 大 10 倍</button>
+              <button class="quiz-opt" data-val="D">D. 两者都属于选择式 PEFT（Selective PEFT）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P25–P27！两者都属于加法式 PEFT：Prefix Tuning 有 $L$ 个矩阵逐层插队（训练时常配 MLP），Prompt Tuning 只有 1 个矩阵仅在输入端拼一次。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 下列哪种 PEFT 方法属于<strong>选择式方法（Selective PEFT）</strong>，仅解冻微调网络中原本就存在的偏置项（biases，约 0.04%–0.1% 参数）？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. LoRA</button>
+              <button class="quiz-opt" data-val="B">B. Adapter Tuning</button>
+              <button class="quiz-opt" data-val="C">C. BitFit</button>
+              <button class="quiz-opt" data-val="D">D. P-Tuning</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P30！Selective PEFT 两大代表：BitFit（仅微调 bias）与 DiffPruning（学习二值掩码更新稀疏参数）。</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 相比于 Tree of Thoughts（ToT），Graph of Thoughts（GoT，课件 P59）新增的最核心优势操作不包括以下哪项？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 聚合（Aggregating）：将多条不同的推理链合并成一个综合思路</button>
+              <button class="quiz-opt" data-val="B">B. 循环/细化（Looping/Refining）：在同一思维节点上反复迭代打磨</button>
+              <button class="quiz-opt" data-val="C">C. 回溯（Backtracking）：回退到关键节点避开死胡同</button>
+              <button class="quiz-opt" data-val="D">D. 量化剪枝（Quantization）：把模型权重压缩到 4-bit</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P59！GoT 基于任意图转换，三大关键能力是聚合（Aggregating）、循环细化（Looping/Refining）与回溯（Backtracking）；4-bit 量化是 QLoRA 的概念，与 GoT 无关。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 2023 年最新研究（<em>Larger language models do in-context learning differently</em>）表明，即使把示范范例里的标签 100% 故意写反，像 PaLM-540B 这样的超大模型也完全不会受影响，说明大模型永远不可能真正读懂范例。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>刚好说反了！对应课件 P48：小模型在翻转标签时确实不受影响，但超大的 PaLM-540B 和 text-davinci-002 在 100% 翻转标签时真的按你的错误规律“答错”了（准确率跌至 20%–35%），证明最强的模型确实部分读懂了范例！</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> RAG（检索增强生成）无需修改或重新微调大语言模型的权重，只需在推理时先从外部数据库检索最新/专业资料并拼入 Prompt，就能有效缓解模型知识过时与事实幻觉问题。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P62！RAG 属于“给通才配备外部知识库工具”的核心工程方案，更新知识只需更新数据库即可。</div>
+          </div>
+
+          <!-- Q8 计算题 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末计算 8</span> 某 Transformer 模型包含 32 层，每层的注意力机制中有 $W_q, W_k, W_v, W_o$ 四个尺寸均为 $4096 \times 4096$ 的权重矩阵。若对这 4 个矩阵全部应用秩 $r = 16$ 的 LoRA 微调，请计算：① 这部分权重全量微调的总参数量；② LoRA 可训练参数总量；③ LoRA 参数占比约为多少？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开分步计算与标准答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>单个矩阵全量参数</strong>：$4096 \times 4096 = 16,777,216$；32 层 × 4 个矩阵共 $128$ 个矩阵，总全量参数 = $128 \times 16,777,216 = \mathbf{2,147,483,648}$（约 <strong>21.47 亿</strong>）。</li>
+                  <li><strong>单个矩阵 LoRA 参数</strong>：$r(d_{\text{in}} + d_{\text{out}}) = 16 \times (4096 + 4096) = 131,072$；128 个矩阵总 LoRA 参数 = $128 \times 131,072 = \mathbf{16,777,216}$（约 <strong>1678 万</strong>）。</li>
+                  <li><strong>LoRA 参数占比</strong>：$\frac{131,072}{16,777,216} = \frac{1}{128} \approx \mathbf{0.78\%}$（节省了超过 99.2% 的待训练权重参数！）。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 什么是 PEFT（参数高效微调）？请列举 PEFT 的三大主要流派并各举代表方法，重点阐述 LoRA 的核心假设、数学公式及其相比 Adapter 与 Prompt Tuning 的优势。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>PEFT 定义</strong>：冻结预训练大模型绝大多数参数，仅训练极少量新增参数或原模型参数子集，以极低显存与存储成本（1 份底座 + $N$ 个小插件）逼近全量微调效果。</li>
+                  <li><strong>三大流派及代表</strong>：① 加法式（Additive）：Adapter Tuning、Prefix Tuning、Prompt Tuning、P-Tuning；② 选择式（Selective）：BitFit、DiffPruning；③ 重参数化（Reparameterization）：LoRA、QLoRA（另有混合式 Hybrid）。</li>
+                  <li><strong>LoRA 核心原理</strong>：基于模型过参数化与“低内在本质维度”假设，将权重更新量分解为两个低秩矩阵之积 $\Delta W = \alpha BA$（$r \ll \min(d_{\text{in}}, d_{\text{out}})$），$A$ 随机初始化、$B$ 全零初始化。</li>
+                  <li><strong>核心优势</strong>：相比 Adapter（串行增深导致推理变慢），LoRA 推理前可直接合并为 $W = W_0 + \alpha BA$，<strong>零额外推理延迟</strong>；相比 Prefix/Prompt Tuning（难优化且占用上下文序列长度），LoRA <strong>不改架构、不占序列长度且大小模型通吃</strong>。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 综合论述 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末论述 10</span> 请系统说明驾驭通用大语言模型（Prompt Engineering）的五大核心策略，并比较 CoT、Self-Consistency、ToT 与 GoT 四种思维增强方法的递进关系。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>五大策略</strong>：① <strong>神奇咒语</strong>（如 CoT“Let's think step by step”、先解释再回答、清晰指令/情绪激励）；② <strong>提供额外信息与范例</strong>（明确前提、补充新知、In-Context Learning）；③ <strong>拆分任务与自我检查</strong>（Re³、CoT/ToT/GoT、反思验证）；④ <strong>使用工具</strong>（RAG 检索外部知识库、编写并运行代码）；⑤ <strong>多模型协作</strong>（FrugalGPT 路由、角色扮演团队、多模型辩论 + 裁判）。</li>
+                  <li><strong>思维四阶梯递进</strong>：
+                    <ul>
+                      <li><strong>CoT</strong>：把复杂问题拆成单条线性推理步骤，用中间输出充当草稿纸。</li>
+                      <li><strong>Self-Consistency</strong>：利用解码随机性独立采样多条 CoT 路径，对结果多数投票提升稳定性。</li>
+                      <li><strong>ToT（思维树）</strong>：在每一步分叉出多条候选分支，由模型自我打分剪枝与回溯搜索，但各分支独立不合并。</li>
+                      <li><strong>GoT（思维图）</strong>：升级为任意图结构，新增<strong>聚合多条思路（Aggregating）</strong>、<strong>节点循环细化（Looping/Refining）</strong>与<strong>回溯（Backtracking）</strong>三大通用能力。</li>
+                    </ul>
+                  </li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap06.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 6 ELMo、BERT 与 GPT</a>
+          <a href="../index.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">🏠 全书脉络总览</a>
+          <a href="chap09.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;border-color:var(--primary);color:var(--primary);">下一章：Chap 9 GNN 图神经网络 →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap04-07-widgets.js"></script>
+</body>
+</html>

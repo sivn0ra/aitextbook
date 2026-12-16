@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大数据与人工智能 · 交互式图解教材（全 12 章完整版）</title>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="assets/css/textbook.css" />
+</head>
+<body data-page="home" data-root=".">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">课程互动电子书 · 全 12 章完整版</div>
+          <h1 class="chapter-title">大数据与人工智能：从直觉吃透到期末通关</h1>
+          <p class="chapter-subtitle">
+            基于你的全部 12 份课堂 PDF（Chap 1–7、Chap 9–13，合计 667 页课件）重构而成的离线互动教材：大白话直觉讲透原理 + 原图高清批注 + 30+ 交互式机制实验室 + 120 道互动自测与期末高频简答，支持一键切换「考前速通模式」。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">📚 全 12 章已完稿（保留原编号，缺 Chap 8）</span>
+            <span class="meta-chip">🖼️ 110+ 张高清原课件批注图 + 33 个交互实验室</span>
+            <span class="meta-chip">📝 120 道自测题 · 190+ 条双语悬浮术语</span>
+            <span class="meta-chip">🔌 100% 本地离线可看（内置 KaTeX）</span>
+          </div>
+          <div style="margin-top:18px;display:flex;gap:12px;flex-wrap:wrap;">
+            <a href="chapters/chap01.html" style="display:inline-flex;align-items:center;gap:8px;background:var(--primary);color:#fff;padding:10px 20px;border-radius:10px;font-weight:700;text-decoration:none;box-shadow:var(--shadow-sm);">
+              🚀 从第一章开始系统学习（Chap 1 神经网络） →
+            </a>
+            <a href="chapters/chap05.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">
+              ⭐ 直达核心枢纽：Chap 5 Transformer
+            </a>
+          </div>
+        </section>
+
+        <div class="callout callout-intuition">
+          <div class="callout-title">🧭 这本教材怎么用最高效？</div>
+          <ul>
+            <li><strong>平时学不懂 PPT 时（📖 精读模式）</strong>：先看“直觉类比”和“交互实验室”，亲手拖动滑块建立画面感；遇到缺数学基础的地方看紫色<strong>「前置补课」</strong>卡片（均标注非 PPT 原文，不用怕超纲）。</li>
+            <li><strong>期末突击背考点时（⚡ 考前速通模式）</strong>：点右上角切换按钮，长篇故事自动收起，每章只留下<strong>5 分钟核心骨架卡、对比表、必考公式与自测题</strong>，半天就能把全书 12 章考点过一遍。</li>
+            <li><strong>对照英文 PPT 时</strong>：文中带蓝色虚线下划线的英文术语（如 <span class="term" data-term="self-attention">Self-Attention</span>、<span class="term" data-term="exposure-bias">Exposure Bias</span>）悬停或点击即可弹出中文释义；点击任意课件原图可<strong>全屏放大</strong>。</li>
+          </ul>
+        </div>
+
+        <h2 id="roadmap"><span class="sec-num">全书地图</span> 12 章知识演进脉络（点击任意节点直达章节）</h2>
+        <p class="deep-only">
+          很多同学觉得这门课的 12 份 PDF 东一榔头西一棒槌——一会儿 CNN、一会儿 GAN、一会儿 Transformer、一会儿又讲图和无监督。其实它们背后是一条非常清晰的<strong>“深度学习进化史”</strong>：每引入一个新模型，都是为了解决上一代模型的某一个死穴！
+        </p>
+
+        <!-- 全书脉络 SVG 地图（全部 12 章节点均可点击） -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 840 340" width="100%" style="max-width:820px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+                </marker>
+                <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                </marker>
+              </defs>
+
+              <!-- Arc 1 -->
+              <rect x="14" y="16" width="248" height="140" rx="12" fill="rgba(37,99,235,0.06)" stroke="#93c5fd" stroke-dasharray="5,4"/>
+              <text x="26" y="37" font-size="12" font-weight="800" fill="#2563eb">阶段一 · 基础架构与视觉生成</text>
+              <a href="chapters/chap01.html">
+                <rect x="26" y="48" width="102" height="40" rx="8" fill="#ffffff" stroke="#60a5fa" stroke-width="1.6"/>
+                <text x="77" y="65" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 1 神经网络</text>
+                <text x="77" y="80" text-anchor="middle" font-size="9.5" fill="#64748b">BP/BN/优化/正则</text>
+              </a>
+
+              <a href="chapters/chap02.html">
+                <rect x="148" y="48" width="102" height="40" rx="8" fill="#ffffff" stroke="#60a5fa" stroke-width="1.6"/>
+                <text x="199" y="65" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 2 CNN</text>
+                <text x="199" y="80" text-anchor="middle" font-size="9.5" fill="#64748b">网格图像局部卷积</text>
+              </a>
+
+              <a href="chapters/chap03.html">
+                <rect x="86" y="106" width="114" height="38" rx="8" fill="#ffffff" stroke="#60a5fa" stroke-width="1.6"/>
+                <text x="143" y="122" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 3 GAN</text>
+                <text x="143" y="136" text-anchor="middle" font-size="9.5" fill="#64748b">判别 → 对抗生成</text>
+              </a>
+
+              <line x1="128" y1="68" x2="146" y2="68" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+              <line x1="199" y1="88" x2="170" y2="104" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+
+              <!-- Arc 2 -->
+              <rect x="286" y="16" width="540" height="140" rx="12" fill="rgba(13,148,136,0.07)" stroke="#5eead4" stroke-dasharray="5,4"/>
+              <text x="298" y="37" font-size="12" font-weight="800" fill="#0d9488">阶段二 · 序列建模与大模型时代（全书核心主轴）</text>
+
+              <a href="chapters/chap04.html">
+                <rect x="298" y="54" width="106" height="52" rx="8" fill="#ffffff" stroke="#2dd4bf" stroke-width="1.6"/>
+                <text x="351" y="75" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 4 RNN/LSTM</text>
+                <text x="351" y="92" text-anchor="middle" font-size="9.5" fill="#64748b">串行记忆与门控</text>
+              </a>
+
+              <a href="chapters/chap05.html">
+                <rect x="428" y="48" width="136" height="64" rx="10" fill="#2563eb" stroke="#1d4ed8" stroke-width="2"/>
+                <text x="496" y="71" text-anchor="middle" font-size="12" font-weight="800" fill="#ffffff">⭐ Chap 5</text>
+                <text x="496" y="88" text-anchor="middle" font-size="11" font-weight="700" fill="#dbeafe">Attention + Transformer</text>
+                <text x="496" y="103" text-anchor="middle" font-size="9.5" fill="#bfdbfe">并行全局注意力核心</text>
+              </a>
+
+              <a href="chapters/chap06.html">
+                <rect x="588" y="54" width="106" height="52" rx="8" fill="#ffffff" stroke="#2dd4bf" stroke-width="1.6"/>
+                <text x="641" y="75" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 6 预训练</text>
+                <text x="641" y="92" text-anchor="middle" font-size="9.5" fill="#64748b">ELMo / BERT / GPT</text>
+              </a>
+
+              <a href="chapters/chap07.html">
+                <rect x="714" y="54" width="102" height="52" rx="8" fill="#ffffff" stroke="#2dd4bf" stroke-width="1.6"/>
+                <text x="765" y="75" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 7 适配</text>
+                <text x="765" y="92" text-anchor="middle" font-size="9.5" fill="#64748b">PEFT / LoRA / Prompt</text>
+              </a>
+
+              <line x1="250" y1="74" x2="296" y2="74" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+              <line x1="404" y1="80" x2="426" y2="80" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+              <line x1="564" y1="80" x2="586" y2="80" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+              <line x1="694" y1="80" x2="712" y2="80" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+              <text x="496" y="138" text-anchor="middle" font-size="10" fill="#0f766e">破除串行瓶颈 → 统一视觉/语音/文本 → 催生 BERT / GPT 大模型</text>
+
+              <!-- Arc 3 -->
+              <rect x="14" y="182" width="334" height="142" rx="12" fill="rgba(124,58,237,0.06)" stroke="#c4b5fd" stroke-dasharray="5,4"/>
+              <text x="26" y="203" font-size="12" font-weight="800" fill="#7c3aed">阶段三 · 复杂图结构与可信落地</text>
+
+              <a href="chapters/chap09.html">
+                <rect x="28" y="220" width="144" height="60" rx="8" fill="#ffffff" stroke="#a78bfa" stroke-width="1.6"/>
+                <text x="100" y="242" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 9 GNN 图网络</text>
+                <text x="100" y="259" text-anchor="middle" font-size="9.5" fill="#64748b">非网格关系数据</text>
+                <text x="100" y="272" text-anchor="middle" font-size="9.5" fill="#64748b">消息传递 / GAT / 谱卷积</text>
+              </a>
+
+              <a href="chapters/chap10.html">
+                <rect x="188" y="220" width="146" height="60" rx="8" fill="#ffffff" stroke="#a78bfa" stroke-width="1.6"/>
+                <text x="261" y="242" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 10 可信与部署</text>
+                <text x="261" y="259" text-anchor="middle" font-size="9.5" fill="#64748b">可解释 LIME / 剪枝蒸馏</text>
+                <text x="261" y="272" text-anchor="middle" font-size="9.5" fill="#64748b">对抗攻击与安全防御</text>
+              </a>
+
+              <text x="180" y="306" text-anchor="middle" font-size="10" fill="#6d28d9">从“能跑通”走向“非欧数据结构 + 看得懂、装得下、打不倒”</text>
+
+              <!-- Arc 4 -->
+              <rect x="372" y="182" width="454" height="142" rx="12" fill="rgba(217,119,6,0.07)" stroke="#fcd34d" stroke-dasharray="5,4"/>
+              <text x="384" y="203" font-size="12" font-weight="800" fill="#d97706">阶段四 · 摆脱人工标注依赖（无监督 / 自监督 / 半监督）</text>
+
+              <a href="chapters/chap11.html">
+                <rect x="386" y="220" width="132" height="60" rx="8" fill="#ffffff" stroke="#fbbf24" stroke-width="1.6"/>
+                <text x="452" y="242" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 11 无监督</text>
+                <text x="452" y="259" text-anchor="middle" font-size="9.5" fill="#64748b">完全无标签</text>
+                <text x="452" y="272" text-anchor="middle" font-size="9.5" fill="#64748b">LLE / t-SNE / AE / VAE</text>
+              </a>
+
+              <a href="chapters/chap12.html">
+                <rect x="534" y="220" width="136" height="60" rx="8" fill="#ffffff" stroke="#fbbf24" stroke-width="1.6"/>
+                <text x="602" y="242" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 12 自监督</text>
+                <text x="602" y="259" text-anchor="middle" font-size="9.5" fill="#64748b">数据自己造题考自己</text>
+                <text x="602" y="272" text-anchor="middle" font-size="9.5" fill="#64748b">MAE / SimCLR / BYOL</text>
+              </a>
+
+              <a href="chapters/chap13.html">
+                <rect x="686" y="220" width="126" height="60" rx="8" fill="#ffffff" stroke="#fbbf24" stroke-width="1.6"/>
+                <text x="749" y="242" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">Chap 13 半监督</text>
+                <text x="749" y="259" text-anchor="middle" font-size="9.5" fill="#64748b">少量有标 + 大量无标</text>
+                <text x="749" y="272" text-anchor="middle" font-size="9.5" fill="#64748b">Mean Teacher / 伪标签</text>
+              </a>
+
+              <line x1="518" y1="250" x2="532" y2="250" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+              <line x1="670" y1="250" x2="684" y2="250" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+              <path d="M 470 112 C 440 165, 160 155, 100 218" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arr)"/>
+              <path d="M 520 112 C 550 155, 590 170, 602 218" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arr)"/>
+              <text x="600" y="306" text-anchor="middle" font-size="10" fill="#b45309">真实世界标签极贵 → 从无标数据中榨取表征能力（也是 BERT/GPT 的底层范式）</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">全书可点击知识地图</span>
+            <strong>全部 12 个节点均可直接点击跳转！</strong>Chap 5（Attention &amp; Transformer）处于整门课的“枢纽位置”：向上承接神经网络与 RNN，向右直接催生 Chap 6（BERT/GPT）与 Chap 7（PEFT/Prompt），向下延伸到 Chap 9（图注意力 GAT）与 Chap 12（MAE 掩码自监督）。
+          </div>
+        </div>
+
+        <h2 id="chapters"><span class="sec-num">章节目录</span> 全部 12 章入口（均已完稿）</h2>
+
+        <div class="arc-block">
+          <div class="arc-header">
+            <span class="arc-badge">阶段一</span>
+            <strong>基础架构与视觉生成（Chap 1–3）</strong>
+          </div>
+          <div class="chapter-grid">
+            <a class="chapter-card ready" href="chapters/chap01.html">
+              <div class="cc-top"><span class="cc-num">Chap 1</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">神经网络基础与训练技巧</div>
+              <div class="cc-desc">线性模型局限、Sigmoid/ReLU、反向传播手算、梯度消失与 4 大对策、BN/LN/IN/GN、SGD→Adam 优化器、L1/L2 与 Dropout。</div>
+              <div class="cc-meta"><span>原课件 45 页</span><span>3 个实验 · 10 题</span></div>
+            </a>
+            <a class="chapter-card ready" href="chapters/chap02.html">
+              <div class="cc-top"><span class="cc-num">Chap 2</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">CNN 卷积神经网络</div>
+              <div class="cc-desc">FCN 参数爆炸、三大视觉特性、2D 卷积与步长/填充手算、彩色多通道、Max Pooling、VGG16、特征可视化与围棋/语音/文本边界。</div>
+              <div class="cc-meta"><span>原课件 42 页</span><span>2 个实验 · 10 题</span></div>
+            </a>
+            <a class="chapter-card ready" href="chapters/chap03.html">
+              <div class="cc-top"><span class="cc-num">Chap 3</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">GAN 生成对抗网络</div>
+              <div class="cc-desc">G/D 对抗博弈、Minimax 与 JS 散度推导、JS 散度失效根因、LSGAN/WGAN(EMD)/1-Lipschitz、Conditional GAN 与 Pix2Pix/PatchGAN。</div>
+              <div class="cc-meta"><span>原课件 82 页</span><span>2 个实验 · 10 题</span></div>
+            </a>
+          </div>
+        </div>
+
+        <div class="arc-block">
+          <div class="arc-header">
+            <span class="arc-badge">阶段二</span>
+            <strong>序列建模与大模型时代（Chap 4–7）</strong>
+          </div>
+          <div class="chapter-grid">
+            <a class="chapter-card ready" href="chapters/chap04.html">
+              <div class="cc-top"><span class="cc-num">Chap 4</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">RNN 与 LSTM 循环网络</div>
+              <div class="cc-desc">向量集合与词嵌入、RNN 展开手算、Elman vs Jordan、BPTT 梯度消失与爆炸、LSTM 三门控寄存原理、GRU、CTC 与 Seq2Seq。</div>
+              <div class="cc-meta"><span>原课件 56 页</span><span>3 个实验 · 10 题</span></div>
+            </a>
+            <a class="chapter-card ready" href="chapters/chap05.html">
+              <div class="cc-top"><span class="cc-num">Chap 5 · 核心</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">Attention 与 Transformer</div>
+              <div class="cc-desc">自注意力 QKV 与 2×2 手算、多头与位置编码、vs CNN/RNN、Encoder-Decoder、Masked/Cross Attention、暴露偏差、Beam Search 与五大高效流派。</div>
+              <div class="cc-meta"><span>原课件 81 页</span><span>4 个实验 · 10 题</span></div>
+            </a>
+            <a class="chapter-card ready" href="chapters/chap06.html">
+              <div class="cc-top"><span class="cc-num">Chap 6</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">ELMo、BERT 与 GPT</div>
+              <div class="cc-desc">一词多义与上下文词向量、ELMo 双向 LSTM、BERT 掩码预训练与 4 大下游任务（含抽取式问答手算）、ERNIE 与 GPT 涌现能力。</div>
+              <div class="cc-meta"><span>原课件 48 页</span><span>3 个实验 · 10 题</span></div>
+            </a>
+            <a class="chapter-card ready" href="chapters/chap07.html">
+              <div class="cc-top"><span class="cc-num">Chap 7</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">Fine-tuning 与 Prompt</div>
+              <div class="cc-desc">“专才”微调 vs “通才”提示：PEFT 三大流派（Adapter / Prefix &amp; P-Tuning / LoRA 零推理延迟推导）与 CoT/ICL/ToT/RAG/多智能体。</div>
+              <div class="cc-meta"><span>原课件 73 页</span><span>2 个实验 · 10 题</span></div>
+            </a>
+          </div>
+        </div>
+
+        <div class="arc-block">
+          <div class="arc-header">
+            <span class="arc-badge">阶段三</span>
+            <strong>非欧结构与可信 AI（Chap 9–10，注：原课件无 Chap 8）</strong>
+          </div>
+          <div class="chapter-grid">
+            <a class="chapter-card ready" href="chapters/chap09.html">
+              <div class="cc-top"><span class="cc-num">Chap 9</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">GNN 图神经网络</div>
+              <div class="cc-desc">非欧图与四层级任务、空间域（NN4G/GAT/GIN 表达力）、图拉普拉斯 L=D-A 与平滑度手算、谱域三代演进（Spectral→ChebNet→GCN）、池化与 GAE。</div>
+              <div class="cc-meta"><span>原课件 49 页</span><span>3 个实验 · 10 题</span></div>
+            </a>
+            <a class="chapter-card ready" href="chapters/chap10.html">
+              <div class="cc-top"><span class="cc-num">Chap 10</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">可解释性、压缩性与安全性</div>
+              <div class="cc-desc">局部/全局可解释（Saliency/LIME/激活最大化）、五大压缩（剪枝/蒸馏温度 T/量化/深度可分离卷积/动态网络）与 FGSM 对抗攻防。</div>
+              <div class="cc-meta"><span>原课件 72 页</span><span>4 个实验 · 10 题</span></div>
+            </a>
+          </div>
+        </div>
+
+        <div class="arc-block">
+          <div class="arc-header">
+            <span class="arc-badge">阶段四</span>
+            <strong>少标签与无监督学习范式（Chap 11–13）</strong>
+          </div>
+          <div class="chapter-grid">
+            <a class="chapter-card ready" href="chapters/chap11.html">
+              <div class="cc-top"><span class="cc-num">Chap 11</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">无监督学习</div>
+              <div class="cc-desc">流形降维（LLE / 拉普拉斯特征映射 / t-SNE 拥挤问题 / UMAP）、自编码器 AE 与特征解耦、VAE 重参数化与 ELBO、VQ-VAE 码本与 STE。</div>
+              <div class="cc-meta"><span>原课件 44 页</span><span>3 个实验 · 10 题</span></div>
+            </a>
+            <a class="chapter-card ready" href="chapters/chap12.html">
+              <div class="cc-top"><span class="cc-num">Chap 12</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">自监督学习</div>
+              <div class="cc-desc">五大流派全景：生成式（Mask/APC）、预测式（MAE 75% 非对称掩码）、对比学习（SimCLR/MoCo/InfoNCE）、自举式（BYOL/SimSiam）与显式正则（VICReg）。</div>
+              <div class="cc-meta"><span>原课件 43 页</span><span>2 个实验 · 10 题</span></div>
+            </a>
+            <a class="chapter-card ready" href="chapters/chap13.html">
+              <div class="cc-top"><span class="cc-num">Chap 13</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">半监督学习</div>
+              <div class="cc-desc">三大基本假设、一致性正则（π-Model → Temporal Ensembling → Mean Teacher EMA）、硬伪标签与熵最小化、GTA-Seg 纠偏与图标签传播平滑度手算。</div>
+              <div class="cc-meta"><span>原课件 32 页</span><span>2 个实验 · 10 题</span></div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/vendor/katex/katex.min.js"></script>
+  <script src="assets/vendor/katex/auto-render.min.js"></script>
+  <script src="assets/js/glossary.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

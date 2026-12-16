@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 1 神经网络基础与训练技巧 · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap01" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第一章 · 深度学习根基 · 对应原课件 45 页</div>
+          <h1 class="chapter-title">Chap 1：神经网络基础与训练技巧</h1>
+          <p class="chapter-subtitle">
+            全书的地基章节：从线性模型的局限出发，讲透神经元与非线性激活函数、深度学习三部曲、反向传播链式法则，再按「欠拟合（训练集学不好）」与「过拟合（测试集考不好）」两条主线，系统攻克梯度消失、ReLU、残差、BN/LN/IN/GN 归一化、SGD→Adam 优化器以及 Early Stopping、L1/L2 正则化与 Dropout。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 30 分钟 · 速通约 7 分钟</span>
+            <span class="meta-chip">🧪 内置 3 个交互实验 + 9 张课件原图批注</span>
+            <span class="meta-chip">🎯 全书通用地基（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇背景铺垫与类比故事，仅保留<strong>必背定义、核心公式、原图要点、对比表、易错陷阱与自测题</strong>。如需某段详细白话解释，随时点右上角切回「📖 精读模式」。
+        </div>
+
+        <!-- 全章考前速通核心总览卡 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 神经网络本质</h4>
+              <p>线性加权叠加<strong>非线性激活函数</strong>，单隐层具备<strong>万有逼近能力</strong>，深层结构可自动从浅层边缘学到深层语义。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. 反向传播与梯度消失</h4>
+              <p>BP 靠链式法则逐层回传偏导；Sigmoid 导数最大值仅 <strong>0.25</strong>，深层连乘导致靠近输入层的梯度趋近于 0。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. 调参诊断总口诀</h4>
+              <p><strong>训练集差（欠拟合）</strong>→换 ReLU / 加 BN / 用 Adam；<strong>训练好测试差（过拟合）</strong>→Early Stopping / L1·L2 / Dropout。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. 四大归一化辨析</h4>
+              <p><strong>BN</strong> 跨 Batch（CV 常用，测试用全局统计量）；<strong>LN</strong> 跨单样本全通道（LLM 首选）；<strong>IN</strong> 风格迁移；<strong>GN</strong> 小 Batch 稳定。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. 优化器演进路线</h4>
+              <p>SGD 震荡→<strong>Momentum</strong> 加惯性→<strong>Adagrad</strong> 自适应但早衰→<strong>RMSProp</strong> 滑动平均→<strong>Adam</strong> = 动量 + RMSProp + 偏差修正。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. L1/L2 与 Dropout</h4>
+              <p><strong>L2</strong> 权重衰减趋近 0 但不为 0；<strong>L1</strong> 强稀疏自动筛特征；<strong>Dropout</strong> 训练随机丢 $p\%$，测试不丢且<strong>权重乘 $(1-p\%)$</strong>。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: 从线性模型到多层前馈网络 (Slides P3-P11)
+             ================================================================ -->
+        <h2 id="sec-perceptron" data-toc="1.1 从线性模型到深度学习"><span class="sec-num">1.1</span> 从线性模型到多层前馈网络（对应 P3–P11）</h2>
+
+        <div class="deep-only">
+          <p>
+            在机器学习入门课里，我们常把判断“好瓜”写成一个<strong>线性模型（Linear Model）</strong>：
+            $$f_{\text{好瓜}}(\mathbf{x}) = 0.2 \cdot x_{\text{色泽}} + 0.5 \cdot x_{\text{根蒂}} + 0.3 \cdot x_{\text{敲声}} + 1$$
+            虽然线性模型简单直观、可解释性强，但在真实 AI 任务中撞上了三堵高墙：<strong>① 特征必须靠专家手动定义</strong>（你很难手工写出“猫耳朵”的数学公式）；<strong>② 难以拟合复杂的非线性数据分布</strong>；<strong>③ 依赖数据满足独立同分布（IID）假设</strong>。
+          </p>
+        </div>
+
+        <p>
+          为了突破线性局限，我们先在线性组合外包一层非线性函数 $g^{-1}(\mathbf{w}^T\mathbf{x}+b)$（广义线性模型），再模仿人脑神经元的结构，把成千上万个简单计算单元连成一张大网——这就是<strong>人工神经网络</strong>（课件 P5）。
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap01/slide05_neuron_model.png" alt="课件 P5 生物神经元与人工神经元模型" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P5</span>
+            <strong>生物神经元 vs 人工神经元（M-P 模型）</strong>：树突接收多个输入 $x_1 \dots x_n$，按连接权重 $w_1 \dots w_n$ 在细胞体加权求和 $\sum w_i x_i$，减去阈值 $\theta$（等价于加上偏置 $b = -\theta$），再经过<span class="term" data-term="activation-function">激活函数</span> $f(\cdot)$ 从轴突输出 $y = f\!\left(\sum_{i=1}^n w_i x_i - \theta\right)$。
+          </div>
+        </div>
+
+        <h3>1.1.1 为什么一定要用非线性激活函数？（P6–P7）</h3>
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 前置补课：没有非线性激活函数，100 层网络和 1 层有区别吗？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+          <p>
+            <strong>毫无区别！</strong>假设第 1 层是 $h = W_1 x$，第 2 层是 $y = W_2 h = (W_2 W_1) x = W_{\text{新}} x$。两个线性矩阵相乘结果依然是线性矩阵！无论你堆叠 100 层还是 1000 层，只要中间不夹非线性激活函数，整张网络就会坍缩成一个普通单层线性模型，永远画不出弯曲的决策边界。
+          </p>
+        </div>
+
+        <p>
+          理想的生物兴奋/抑制开关是<strong>阶跃函数</strong>（$\text{sgn}(x)$：大于等于 0 输出 1，小于 0 输出 0），但它<strong>不连续、不光滑、处处导数为 0（在 0 点不可导）</strong>，无法使用梯度下降训练！因此早期神经网络常用平滑可导的 <strong>Sigmoid 函数</strong>：
+          $$\sigma(x) = \frac{1}{1 + e^{-x}} \in (0, 1),\qquad \sigma'(x) = \sigma(x)\bigl(1 - \sigma(x)\bigr) = p(1-p)$$
+        </p>
+
+        <div class="callout callout-exam">
+          <div class="callout-title">📌 课件 P7 重点：Sigmoid 导数的二分类直觉与隐藏危机 <span class="tag-badge tag-exam">考点</span></div>
+          <ul>
+            <li><strong>当 $x = 0, p = 0.5$</strong>：正负例概率各半，模型最“拿不准”，此时导数 $\sigma'(0) = 0.5 \times 0.5 = \mathbf{0.25}$ 达到<strong>最大值</strong>，权重更新最快。</li>
+            <li><strong>当 $x \to \pm\infty, p \to 0 \text{ 或 } 1$</strong>：模型非常“确定”，此时 $p(1-p) \to \mathbf{0}$——输出几乎不再随输入变化，直接埋下了深层网络<strong>梯度消失</strong>的祸根！</li>
+          </ul>
+        </div>
+
+        <h3>1.1.2 万有逼近定理与深度学习三部曲（P8–P11）</h3>
+        <ul>
+          <li><strong>多层前馈网络（MLP）</strong>：包含至少一层隐藏层，且神经元之间既没有同层连接、也没有跨层回路（无环图）。根据<span class="term" data-term="universal-approximation">万有逼近定理</span>（Hornik et al., 1989），只需一个包含足够多神经元的隐藏层，就能以任意精度逼近任意复杂的连续函数。</li>
+          <li><strong>那为什么还要做“深（Deep）”？</strong>（P9–P11）：深层网络的优势在于<strong>自动分层提取特征</strong>——浅层学边缘、纹理，深层组合出组件、形状与物体。从 ImageNet 历史可见一斑：AlexNet（8 层，错误率 16.4%）→ VGG（19 层，7.3%）→ GoogleNet（22 层，6.7%）→ <strong>ResNet（152 层，靠残差跳跃结构把错误率压到 3.57%）</strong>。</li>
+          <li><strong>深度学习三部曲（全书通用框架）</strong>：<strong>Step 1</strong> 定义拟合函数集合（模型结构 + 初始参数）→ <strong>Step 2</strong> 度量函数性能（前向传播 + 损失函数）→ <strong>Step 3</strong> 找到最优参数（反向传播 + 梯度下降）。</li>
+        </ul>
+
+        <!-- ================================================================
+             SECTION 2: 前向传播、梯度下降与反向传播 (Slides P12-P18)
+             ================================================================ -->
+        <h2 id="sec-bp" data-toc="1.2 前向传播与反向传播手算"><span class="sec-num">1.2</span> 前向传播、梯度下降与反向传播（对应 P12–P18）</h2>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap01/slide12_forward_prop.png" alt="课件 P12 前向传播与损失函数" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P12</span>
+            <strong>Step 2 前向传播（Forward Propagation）</strong>：信息从输入层 $\to$ 隐层（$\alpha_h = \sum v_{ih} x_i,\ b_h = f(\alpha_h)$）$\to$ 输出层（$\beta_j = \sum w_{hj} b_h,\ y_j = f(\beta_j)$）依次算出预测值 $\hat{y}$，再用均方误差损失 $L(\theta) = \frac{1}{2}\sum_{i=1}^m (\hat{y}_i - y_i)^2$ 衡量预测好坏。
+          </div>
+        </div>
+
+        <p>
+          算出损失 $L(\theta)$ 后，如何调整数百万个权重让损失越来越小？答案是<span class="term" data-term="gradient-descent">梯度下降（Gradient Descent）</span>：因为梯度指向函数值<strong>上升最快</strong>的方向，我们只需反其道而行之，沿负梯度方向迈出步长 $\eta$（学习率）：
+          $$w_i \leftarrow w_i - \eta \frac{\partial L}{\partial w_i}$$
+        </p>
+
+        <p>
+          而高效算出网络中<strong>每一个</strong>隐藏层权重偏导数 $\frac{\partial l}{\partial w}$ 的核心引擎，就是基于微积分链式法则的<span class="term" data-term="backpropagation">反向传播（Backpropagation, BP）</span>（课件 P14–P17）：
+        </p>
+
+        <!-- 自绘高清矢量图：前向传播 vs 反向传播计算图 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 800 250" width="100%" style="max-width:780px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="c1-fwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+                </marker>
+                <marker id="c1-bwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+                </marker>
+              </defs>
+              <!-- Forward Pass Top Band -->
+              <rect x="14" y="14" width="772" height="104" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="28" y="36" font-size="12" font-weight="800" fill="#2563eb">▶ Forward Pass（前向传播：从左到右算输出，顺便存下局部导数 ∂z/∂w = x）</text>
+
+              <rect x="34" y="52" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+              <text x="84" y="74" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1e3a8a">输入 x₁, x₂</text>
+              <text x="84" y="91" text-anchor="middle" font-size="10.5" fill="#1d4ed8">权重 w₁, w₂, b</text>
+
+              <line x1="138" y1="76" x2="210" y2="76" stroke="#2563eb" stroke-width="2" marker-end="url(#c1-fwd)"/>
+              <rect x="216" y="52" width="160" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+              <text x="296" y="73" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1e3a8a">线性加权 z</text>
+              <text x="296" y="90" text-anchor="middle" font-size="11" fill="#1d4ed8">z = w₁x₁ + w₂x₂ + b</text>
+
+              <line x1="380" y1="76" x2="452" y2="76" stroke="#2563eb" stroke-width="2" marker-end="url(#c1-fwd)"/>
+              <rect x="458" y="52" width="132" height="48" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+              <text x="524" y="73" text-anchor="middle" font-size="12.5" font-weight="800" fill="#115e59">激活输出 a</text>
+              <text x="524" y="90" text-anchor="middle" font-size="11" fill="#0f766e">a = σ(z)</text>
+
+              <line x1="594" y1="76" x2="656" y2="76" stroke="#2563eb" stroke-width="2" marker-end="url(#c1-fwd)"/>
+              <rect x="662" y="52" width="108" height="48" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+              <text x="716" y="73" text-anchor="middle" font-size="12.5" font-weight="800" fill="#92400e">损失 l(a, y)</text>
+              <text x="716" y="90" text-anchor="middle" font-size="10.5" fill="#b45309">误差汇总</text>
+
+              <!-- Backward Pass Bottom Band -->
+              <rect x="14" y="132" width="772" height="104" rx="12" fill="var(--bg-elevated)" stroke="var(--border)"/>
+              <text x="28" y="154" font-size="12" font-weight="800" fill="#e11d48">◀ Backward Pass（反向传播：从右到左沿链式法则逐段相乘，遇多分支则求和）</text>
+
+              <rect x="662" y="170" width="108" height="48" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+              <text x="716" y="191" text-anchor="middle" font-size="12" font-weight="800" fill="#9f1239">已知上游梯度</text>
+              <text x="716" y="208" text-anchor="middle" font-size="12" font-weight="800" fill="#e11d48">∂l / ∂a</text>
+
+              <line x1="658" y1="194" x2="596" y2="194" stroke="#e11d48" stroke-width="2" marker-end="url(#c1-bwd)"/>
+              <rect x="442" y="170" width="150" height="48" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+              <text x="517" y="190" text-anchor="middle" font-size="11.5" font-weight="800" fill="#9f1239">乘激活导数 ∂a/∂z</text>
+              <text x="517" y="208" text-anchor="middle" font-size="11" fill="#e11d48">∂l/∂z = (∂l/∂a)·a(1−a)</text>
+
+              <line x1="438" y1="194" x2="376" y2="194" stroke="#e11d48" stroke-width="2" marker-end="url(#c1-bwd)"/>
+              <rect x="200" y="170" width="172" height="48" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+              <text x="286" y="190" text-anchor="middle" font-size="11.5" font-weight="800" fill="#9f1239">乘前向输入 ∂z/∂wᵢ = xᵢ</text>
+              <text x="286" y="208" text-anchor="middle" font-size="11" fill="#e11d48">∂l/∂wᵢ = (∂l/∂z)·xᵢ</text>
+
+              <line x1="196" y1="194" x2="140" y2="194" stroke="#e11d48" stroke-width="2" marker-end="url(#c1-bwd)"/>
+              <rect x="34" y="170" width="102" height="48" rx="8" fill="#e11d48"/>
+              <text x="85" y="191" text-anchor="middle" font-size="12" font-weight="800" fill="#ffffff">更新参数</text>
+              <text x="85" y="208" text-anchor="middle" font-size="10.5" fill="#ffe4e6">wᵢ ← wᵢ − η·∂l/∂wᵢ</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘原理图</span>
+            <strong>反向传播核心机制（对应课件 P15–P17）</strong>：每个神经元的权重梯度拆成两部分——<strong>前向记住的输入值 $\frac{\partial z}{\partial w} = x$</strong>，乘以<strong>从后面一路倒推回来的梯度 $\frac{\partial l}{\partial z}$</strong>；如果输出 $a$ 分叉连向多个下层节点 $z', z''$，按多变量链式法则<strong>把所有分支梯度相加</strong>：$\frac{\partial l}{\partial a} = \frac{\partial l}{\partial z'}w_3 + \frac{\partial l}{\partial z''}w_4$（P16）。
+          </div>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：反向传播链式法则（对应课件 P15–P17）</span>
+            <span class="tag-badge tag-exam">必考手算</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：想知道调大权重 $w_i$ 会让最终误差 $l$ 变大多少，就沿着数据流走过的路倒着连乘三段斜率：“误差对输出的影响 × 激活函数的斜率 × 权重对加权和的影响（即输入 $x_i$）”。
+          </div>
+          <div class="formula-math">
+            $$\frac{\partial l}{\partial w_i} = \frac{\partial l}{\partial a} \cdot \frac{\partial a}{\partial z} \cdot \frac{\partial z}{\partial w_i} = \frac{\partial l}{\partial a} \cdot a(1-a) \cdot x_i$$
+          </div>
+          <details class="worked-example">
+            <summary>🧮 点击展开：单神经元 1 步前向 + 1 步反向传播极简数字手算</summary>
+            <div class="worked-body">
+              <p>设输入 $x_1 = 2,\ x_2 = 1$，当前权重 $w_1 = 0.5,\ w_2 = -1,\ b = 0$，真实标签 $y = 1$，使用 Sigmoid 激活与平方损失 $l = \frac{1}{2}(a - y)^2$，学习率 $\eta = 1$：</p>
+              <ol>
+                <li><strong>前向传播</strong>：$z = 0.5\times 2 + (-1)\times 1 + 0 = \mathbf{0}$；$a = \sigma(0) = \mathbf{0.5}$；损失 $l = \frac{1}{2}(0.5 - 1)^2 = \mathbf{0.125}$。</li>
+                <li><strong>算三段局部导数</strong>：
+                  $\frac{\partial l}{\partial a} = a - y = 0.5 - 1 = \mathbf{-0.5}$；
+                  $\frac{\partial a}{\partial z} = a(1-a) = 0.5 \times 0.5 = \mathbf{0.25}$；
+                  $\frac{\partial z}{\partial w_1} = x_1 = \mathbf{2}$。
+                </li>
+                <li><strong>链式相乘得梯度</strong>：
+                  $\frac{\partial l}{\partial w_1} = (-0.5) \times 0.25 \times 2 = \mathbf{-0.25}$。
+                </li>
+                <li><strong>梯度下降更新 $w_1$</strong>：
+                  $w_1^{\text{新}} = 0.5 - 1 \times (-0.25) = \mathbf{0.75}$。检验：增大 $w_1$ 会让 $z$ 变大、$a$ 向上逼近 $y=1$，损失立刻下降！
+                </li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: 过拟合、欠拟合与调参诊断总图 (Slides P19-P23)
+             ================================================================ -->
+        <h2 id="sec-tips" data-toc="1.3 过拟合欠拟合与诊断总图"><span class="sec-num">1.3</span> 过拟合、欠拟合与调参诊断总图（对应 P19–P23）</h2>
+
+        <p>
+          训练神经网络就像学生备考，最核心的评价标准不是把课后原题背得多熟，而是遇到新题（测试集）的<strong>泛化能力</strong>（课件 P19–P20）：
+        </p>
+        <ul>
+          <li><strong><span class="term" data-term="overfitting">过拟合（Overfitting）</span></strong>：把训练样本的噪声和个别特例死记硬背成普遍规律（如只见过锯齿树叶，就认为没锯齿的不是树叶）→ <strong>训练集表现极好，测试集表现很差</strong>。</li>
+          <li><strong>欠拟合（Underfitting）</strong>：连训练集里的基本规律都没学会（如误以为绿色的都是树叶，把整棵树当树叶）→ <strong>训练集表现就很差</strong>。</li>
+        </ul>
+
+        <div class="figure-card exam-highlight">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap01/slide21_training_tips_flow.png" alt="课件 P21 Training/Testing TIPS 诊断流程图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P21</span>
+            <strong>深度学习调参总诊断图（整章纲领！）</strong>：先检查数据质量，再依次问两个问题——<strong>① 训练集上好不好？</strong>不好就是欠拟合/没训好（对应后面 1.4 激活函数、残差、归一化 &amp; 1.5 自适应优化器）；<strong>② 测试集上好不好？</strong>训练好但测试差就是 <code>Overfitting!</code>（对应后面 1.6 Early Stopping、L1/L2 正则化、Dropout 与数据增强）。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: 梯度消失、ReLU、残差与归一化 (Slides P24-P30)
+             ================================================================ -->
+        <h2 id="sec-vanishing" data-toc="1.4 梯度消失、ReLU 与归一化"><span class="sec-num">1.4</span> 攻克欠拟合（一）：梯度消失、ReLU、残差与归一化（对应 P24–P30）</h2>
+
+        <h3>1.4.1 为什么越深的网络越难训练？梯度消失问题（P24–P26）</h3>
+        <p>
+          如果网络很深且用 Sigmoid 做激活函数，从输出层反向传播回输入层时，链式法则需要把每一层的导数 $\sigma'(z)$ 连续相乘。由于 $\sigma'(z) \le 0.25$（在饱和区更是接近 0），乘上十几层之后，靠近输入层的 <strong>Layer 1 梯度几乎衰减为 0</strong>——于是靠近输出层的参数学得飞快并早早收敛，而浅层参数几乎还停留在随机初始化状态！这就是著名的<span class="term" data-term="vanishing-gradient">梯度消失问题（Vanishing Gradient）</span>。
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap01/slide24_vanishing_gradient.png" alt="课件 P24 反向传播梯度消失示意图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P24</span>
+            <strong>梯度消失经典图解</strong>：橙色双箭头的大小代表每层获得的梯度幅度——最右侧输出端“梯度大、学得快、收敛”，传到最左侧浅层时橙色箭头萎缩成微乎其微的小点（“梯度小、学得慢、接近随机”）。
+          </div>
+        </div>
+
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🔥 解决梯度消失的四大经典方案（对应课件 P25–P26，必背简答题） <span class="tag-badge tag-exam">高频考点</span></div>
+          <ol>
+            <li><strong>方案 1：预训练 + 微调（Pre-training + Fine-tuning）</strong>：逐层无监督预训练后再整体微调，相当于先局部寻优再全局寻优（早期深度置信网络思路）。</li>
+            <li><strong>方案 2：换用非饱和激活函数（<span class="term" data-term="relu">ReLU / Leaky ReLU</span>）</strong>：$\text{ReLU}(z) = \max(0, z)$ 在正半轴导数恒为 <strong>1</strong>，连乘不衰减且计算极快；Leaky ReLU 在负半轴保留小斜率 $\alpha z$ 防止神经元永久死亡。</li>
+            <li><strong>方案 3：改变网络结构（<span class="term" data-term="residual">残差结构 Residual</span>）</strong>：把输出改为 $H(x) = F(x) + x$，反向求导 $\frac{\partial H}{\partial x} = \frac{\partial F}{\partial x} + \mathbf{1}$，多出恒等项 $+1$ 铺设“梯度高速公路”，让 152 层 ResNet 也能轻松训通！</li>
+            <li><strong>方案 4：归一化（BatchNorm 等）</strong>：把每层激活前的数值分布强行拉回均值 0、方差 1 的敏感区，避免滑入激活函数饱和两端。</li>
+          </ol>
+        </div>
+
+        <!-- 互动实验 1：激活函数与梯度消失 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：激活函数曲线 &amp; 深层网络梯度消失模拟器</div>
+            <span class="figure-badge badge-lab">可拖动交互</span>
+          </div>
+          <div class="lab-desc">
+            切换 <strong>Sigmoid / Tanh / ReLU / Leaky ReLU</strong>，拖动输入值 $z$ 和网络深度 $L$，直观看到 Sigmoid 在 $z=2.0$ 处回传 8 层后梯度是如何瞬间“蒸发”的，以及 ReLU 如何做到无损回传！
+          </div>
+          <div id="lab-chap01-activation"></div>
+        </div>
+
+        <h3>1.4.2 批归一化 BatchNorm 与四大归一化对比（P27–P30）</h3>
+        <p class="deep-only">
+          深层网络训练时，每一层都在跟着前面层的参数变化而“追着移动靶子打”——前面层的权重稍微一改，后面层收到的输入分布就会剧烈漂移甚至冲进激活函数的饱和区，不再满足独立同分布（IID）假设，这就是 <span class="term" data-term="internal-covariate-shift">Internal Covariate Shift（内部协变量偏移）</span>。
+        </p>
+        <p>
+          <span class="term" data-term="batch-norm">Batch Normalization（批归一化，BN）</span> 的做法非常霸道：在每个 mini-batch 进入激活函数之前，强行减去 batch 均值、除以 batch 标准差，把它拉回均值 0、方差 1 的标准正态分布；为了不破坏网络的非线性表达能力，再额外引入两个可学习参数 <strong>$\gamma$（Scale 缩放）与 $\beta$（Shift 偏移）</strong>！
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap01/slide28_batchnorm_algo.png" alt="课件 P28 BatchNorm 算法与测试策略" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P28</span>
+            <strong>BatchNorm 四步公式与测试陷阱</strong>：训练时算当前 mini-batch 的均值 $\mu_B$、方差 $\sigma_B^2$，归一化为 $\hat{x}_i = \frac{x_i-\mu_B}{\sqrt{\sigma_B^2+\epsilon}}$，再做 $y_i = \gamma \hat{x}_i + \beta$。<strong>⚠️ 必考测试细节</strong>：推理测试时通常只有 1 个样本，根本没有 batch 均值和方差，必须改用<strong>训练期所有样本累积估计的全局均值和方差</strong>！
+          </div>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">⚖️ BatchNorm 的优缺点（课件 P29 必背）</div>
+          <ul>
+            <li><strong>三大优点</strong>：① 大幅加快训练收敛速度；② 对参数初始化不敏感，允许使用<strong>更大学习率</strong>；③ 带有轻微正则化效果，有助于防止过拟合。</li>
+            <li><strong>三大缺点</strong>：① 训练与测试依赖的 batch 维度不一致；② 训练与测试分布偏移时效果下降；③ <strong>小 Batch Size 效果极差</strong>（统计的均值方差噪声太大）。</li>
+          </ul>
+        </div>
+
+        <p>
+          为了克服 BN 依赖 Batch Size 的硬伤，学术界衍生出 <strong>LN、IN、GN</strong> 三大归一化家族（课件 P30）：
+        </p>
+
+        <div class="figure-card exam-highlight">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap01/slide30_bn_ln_in_gn.png" alt="课件 P30 BN LN IN GN 对比图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P30</span>
+            <strong>四大归一化立体切片图（期末高频辨析！）</strong>：把张量画成 $(N, C, H\times W)$ 魔方，蓝色块代表一起求均值方差的范围——<strong>BN</strong> 切的是同一个通道跨全部样本；<span class="term" data-term="layer-norm">LN</span> 切的是单个样本的全部通道（大模型首选）；<span class="term" data-term="group-norm">IN</span> 只切单样本单通道（风格迁移）；<strong>GN</strong> 切单样本内的一组通道（小 Batch 救星）。
+          </div>
+        </div>
+
+        <!-- 互动实验 2：BN/LN/IN/GN 实时计算器 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：BN / LN / IN / GN 统计维度与实时手算实验室</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            面对一个 $N=2$ 个样本、$C=4$ 个通道、每通道 2 个像素的微型 Batch，切换 4 种归一化方式并点击任意一行，亲眼看清到底哪些格子被拉进同一个均值 $\mu$ 和方差 $\sigma^2$ 里！
+          </div>
+          <div id="lab-chap01-norm"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: 从 SGD 到 Adam 优化器演进 (Slides P31-P37)
+             ================================================================ -->
+        <h2 id="sec-optimizers" data-toc="1.5 优化器演进：SGD 到 Adam"><span class="sec-num">1.5</span> 攻克欠拟合（二）：从 SGD 到 Adam 的优化器演进（对应 P31–P37）</h2>
+
+        <p class="deep-only">
+          哪怕换了 ReLU、加了 BN，如果下山（优化）的步子迈得不好，模型依然会在峡谷里来回碰壁震荡，或者一头栽进平坦的鞍点里动弹不得。课件 P32–P37 完整勾勒了现代优化器的五代进化史：
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap01/slide33_momentum_ball.png" alt="课件 P33 Momentum 动量小球原理" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P33</span>
+            <strong><span class="term" data-term="momentum">Momentum（动量）</span>的物理直觉</strong>：把参数更新想象成铁球滚下山坡——即使滚到 $\partial L / \partial w = 0$ 的局部小坑底部（红箭头梯度为 0），绿色的历史动量依然带着小球惯性向前冲出小坑，奔向更深的全局最优！
+          </div>
+        </div>
+
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>优化器</th>
+                <th>核心更新公式（对应课件 P32–P37）</th>
+                <th>解决的痛点</th>
+                <th>遗留缺陷 / 必考细节</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>SGD</strong><br>(随机梯度下降)</td>
+                <td>$\theta^{t+1} = \theta^t - \eta_t g^t$<br>（常配衰减 $\eta_t = \eta/\sqrt{t+1}$）</td>
+                <td>最基础的梯度下降</td>
+                <td>在陡峭方向剧烈震荡、平坦方向龟速停滞；极度敏感学习率，易卡在<strong>局部最优或鞍点</strong>。</td>
+              </tr>
+              <tr>
+                <td><strong><span class="term" data-term="momentum">Momentum</span></strong><br>(动量法)</td>
+                <td>$m^t = \beta m^{t-1} + (1-\beta) g^t$<br>$w^{t+1} = w^t - \eta m^t$</td>
+                <td>引入历史梯度惯性，<strong>抑制锯齿震荡、冲过局部小坑与鞍点</strong></td>
+                <td><strong>所有参数仍共用同一个学习率 $\eta$</strong>，无法按维度自适应调节。</td>
+              </tr>
+              <tr>
+                <td><strong><span class="term" data-term="adagrad">Adagrad</span></strong><br>(自适应梯度)</td>
+                <td>$w^{t+1} = w^t - \dfrac{\eta}{\sqrt{\sum_{i=0}^t (g^i)^2}}\, g^t$</td>
+                <td>为每个参数独立定制学习率；分母均方根近似<strong>二阶导数（曲率）</strong>效果（P34–P35）</td>
+                <td><strong>“早衰”缺陷</strong>：分母对全局历史梯度平方只加不减，训练后期学习率趋近于 0，提前停止更新！</td>
+              </tr>
+              <tr>
+                <td><strong><span class="term" data-term="rmsprop">RMSProp</span></strong><br>(均方根传递)</td>
+                <td>$\sigma^t = \sqrt{\alpha(\sigma^{t-1})^2 + (1-\alpha)(g^t)^2}$<br>$w^{t+1} = w^t - \dfrac{\eta}{\sigma^t} g^t$</td>
+                <td>用衰减系数 $\alpha$ 控制“记忆长度”，只关注近期梯度大小，<strong>治好 Adagrad 早衰</strong></td>
+                <td>缺少一阶动量惯性来平滑梯度方向。</td>
+              </tr>
+              <tr>
+                <td><strong><span class="term" data-term="adam">Adam</span></strong><br>(集大成者)</td>
+                <td>$m_t = \beta_1 m_{t-1} + (1-\beta_1)g_t$<br>$v_t = \beta_2 v_{t-1} + (1-\beta_2)g_t^2$<br>偏差修正 $\hat{m}_t = \frac{m_t}{1-\beta_1^t},\ \hat{v}_t = \frac{v_t}{1-\beta_2^t}$<br>$\theta_t = \theta_{t-1} - \alpha \dfrac{\hat{m}_t}{\sqrt{\hat{v}_t}+\epsilon}$</td>
+                <td><strong>Momentum（一阶矩）+ RMSProp（二阶矩）+ 初期偏差修正</strong>强强联合</td>
+                <td>默认超参（P37 必看）：$\alpha=0.001,\ \beta_1=0.9,\ \beta_2=0.999,\ \epsilon=10^{-8}$；现代深度学习首选默认优化器。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-intuition deep-only">
+          <div class="callout-title">💡 为什么课件 P34 问「一阶导数越大意味着离极小值越远吗？」</div>
+          <p>
+            不一定！在同一个抛物线方向上（比如只看 $w_1$），坡越陡确实离谷底越远；但跨不同参数对比时（陡峭峡谷 $w_2$ vs 平缓坡道 $w_1$），$w_2$ 方向坡度极大其实离谷底很近（二阶导数大），$w_1$ 方向坡度平缓其实离谷底还远着呢（二阶导数小）！所以最优步长应该正比于<strong>一阶导数 / 二阶导数</strong>——Adagrad/RMSProp 巧妙用历史梯度的均方根当分母来近似二阶曲率，不用算昂贵的黑塞矩阵！
+          </p>
+        </div>
+
+        <!-- ================================================================
+             SECTION 6: Early Stopping、L1/L2 正则化与 Dropout (Slides P38-P45)
+             ================================================================ -->
+        <h2 id="sec-regularization" data-toc="1.6 防过拟合：正则化与 Dropout"><span class="sec-num">1.6</span> 攻克过拟合：Early Stopping、L1/L2 正则化与 Dropout（对应 P38–P45）</h2>
+
+        <p>
+          当模型在训练集上已经拿到高分，但测试集上表现拉胯时，就需要祭出防过拟合的“四大法宝”：<strong>Early Stopping、L1/L2 正则化、Dropout</strong>（作用在<strong>模型参数/结构</strong>上）以及<strong>数据增强</strong>（作用在<strong>输入样本</strong>上，P45）。
+        </p>
+
+        <h3>1.6.1 Early Stopping（早停法，P39）</h3>
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap01/slide39_early_stopping.png" alt="课件 P39 Early Stopping 曲线" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P39</span>
+            <strong><span class="term" data-term="early-stopping">Early Stopping</span> 最佳停机点</strong>：随着训练 Epoch 增加，训练集 Loss 一路走低，但<strong>验证集（Validation set）Loss</strong> 会先降后升！一旦验证集 Loss 到达谷底开始反弹，说明模型开始死背训练噪声，必须果断 <code>Stop at here</code>！
+          </div>
+        </div>
+
+        <h3>1.6.2 L2 与 L1 正则化深度对比（P41–P43）</h3>
+        <p>
+          基于“奥卡姆剃刀”原则（同样能拟合数据时，偏好更简单平滑的模型），<span class="term" data-term="regularization">正则化</span>在原始损失函数 $L(\theta)$ 后加上一项对权重大小的惩罚（注：一般<strong>不惩罚偏置项 $b$</strong>）：
+        </p>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 2：L2 权重衰减 vs L1 强稀疏更新（对应课件 P42–P43）</span>
+            <span class="tag-badge tag-exam">高频对比考点</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句大白话区分</strong>：每次更新时，<strong>L2</strong> 把当前权重按比例打折（比如乘 $0.99$），权重越接近 0 扣得越轻，所以<strong>永远缩不到精确 0</strong>；<strong>L1</strong> 不管权重多大，每次都硬生生砍掉一个固定常数 $\eta\lambda$（<code>Always Delete</code>），小权重几步就会被直接砍成<strong>精确的 0</strong>！
+          </div>
+          <div class="formula-math">
+            $$\text{L2：}\quad L'(\theta) = L(\theta) + \frac{\lambda}{2}\|\theta\|_2^2 \implies w^{t+1} = \underbrace{(1 - \eta\lambda) w^t}_{\text{Weight Decay 权重衰减}} - \eta \frac{\partial L}{\partial w}$$
+            $$\text{L1：}\quad L'(\theta) = L(\theta) + \frac{\lambda}{2}\|\theta\|_1 \implies w^{t+1} = w^t - \eta \frac{\partial L}{\partial w} - \underbrace{\eta\lambda\,\text{sgn}(w^t)}_{\text{Always Delete 恒定扣减}}$$
+          </div>
+          <div class="table-wrap" style="margin:12px 0 0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>对比维度</th>
+                  <th>L2 正则化（Weight Decay）</th>
+                  <th>L1 正则化（Always Delete）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>权重结果形态</strong></td>
+                  <td>权重整体变小、趋近于 0，但<strong>永远不等于 0</strong></td>
+                  <td><strong>强稀疏性</strong>：产生大量<strong>精确为 0</strong> 的权重</td>
+                </tr>
+                <tr>
+                  <td><strong>特征选择能力</strong></td>
+                  <td>保留所有特征（弱化冗余特征）</td>
+                  <td><strong>自动做特征选择</strong>，直接剔除无用特征</td>
+                </tr>
+                <tr>
+                  <td><strong>对异常值与稳定性</strong></td>
+                  <td>对异常值<strong>敏感</strong>（平方放大误差）；解唯一且稳定</td>
+                  <td>对异常值<strong>不敏感</strong>；但在 0 点不可导，<strong>解不稳定</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <h3>1.6.3 神经网络专属绝招：Dropout 随机失活（P44–P45）</h3>
+        <p>
+          <span class="term" data-term="dropout">Dropout</span> 是专为神经网络设计的防过拟合技巧：<strong>训练阶段</strong>在每个 mini-batch 前向传播前，让每个神经元以概率 $p\%$ 随机“罢工”（输出置 0），每次都相当于训练一个变瘦的（<code>Thinner!</code>）子网络，强迫神经元不能偷懒依赖某个“大腿队友”。
+        </p>
+
+        <div class="figure-card exam-highlight">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap01/slide44_dropout_net.png" alt="课件 P44 Dropout 训练与测试" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P44</span>
+            <strong>Dropout 核心必考陷阱（P44–P45）</strong>：<strong>① 测试时：No dropout</strong>（所有神经元全部参与工作，相当于对无数子网络做集成投票）；<strong>② 权重必须乘以 $(1-p\%)$！</strong>例如训练丢弃率 $p=50\%$ 时，只有一半神经元工作产生加权和 $z$；若测试时全员上岗且不缩放权重，输出会翻倍成 $z' \approx 2z$，乘上 $(1-50\%)=0.5$ 才能恢复 $z' \approx z$！（注：PyTorch/TensorFlow 工程实现中常采用等价的 Inverted Dropout，在训练期先除以 $1-p$，这样测试期无需改动。）
+          </div>
+        </div>
+
+        <!-- 互动实验 3：L1/L2 与 Dropout -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 3：L1 vs L2 权重衰减轨迹 &amp; Dropout 期望缩放验证器</div>
+            <span class="figure-badge badge-lab">双实验交互</span>
+          </div>
+          <div class="lab-desc">
+            在标签 1 中调整 $\lambda$ 与 $\eta$，亲眼验证为什么 L1 会直线撞 0（强稀疏）而 L2 永远无限贴近 0；切到标签 2 调节丢弃率 $p$，检验测试期不乘 $(1-p)$ 会让输出偏离多远！
+          </div>
+          <div id="lab-chap01-reg"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 7: 互动自测题与高频简答题
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="1.7 互动自测与期末高频题"><span class="sec-num">1.7</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 在多层神经网络中使用 Sigmoid 激活函数 $\sigma(z)$ 时，为什么越靠近输入层的浅层网络越容易出现“梯度消失”？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 因为 Sigmoid 在 $z=0$ 处不可导</button>
+              <button class="quiz-opt" data-val="B">B. 因为 Sigmoid 的输出范围是 $(-\infty, +\infty)$，容易数值溢出</button>
+              <button class="quiz-opt" data-val="C">C. 因为 $\sigma'(z) = \sigma(z)(1-\sigma(z))$ 最大值仅为 $0.25$ 且饱和区趋近 0，深层链式连乘后梯度指数级衰减至近乎为 0</button>
+              <button class="quiz-opt" data-val="D">D. 因为 Sigmoid 只能用于前向传播，不能用于反向传播</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P7 与 P24！Sigmoid 导数处处 $\le 0.25$，在输入绝对值较大的饱和区更接近 0；反向传播经多层连乘后，传到浅层的梯度几乎归零。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 如果你的神经网络在<strong>训练集上准确率只有 55%（表现很差）</strong>，同时测试集准确率也很差，按照课件 P21–P23 的诊断流程，你应该优先采取哪组措施？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 增大 Dropout 比例、加更强的 L2 正则化、提前 Early Stopping</button>
+              <button class="quiz-opt" data-val="B">B. 换用 ReLU 等新激活函数、加入 BatchNorm、换用 Adam 等自适应学习率优化器</button>
+              <button class="quiz-opt" data-val="C">C. 减少隐藏层神经元数量、删减一半训练样本</button>
+              <button class="quiz-opt" data-val="D">D. 直接在测试集上做梯度下降微调参数</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P21–P23！训练集都学不好属于<strong>欠拟合 / 优化不足</strong>，此时加 Dropout 或 L2 只会让训练更差；应优先换非饱和激活函数、加归一化或改善优化器。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 关于 Batch Normalization（BN）在<strong>测试/推理阶段</strong>的使用方法，下列哪项是正确的？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 测试时直接删除 BN 层，不做任何归一化</button>
+              <button class="quiz-opt" data-val="B">B. 测试时用单个测试样本自身的值同时作为均值和方差</button>
+              <button class="quiz-opt" data-val="C">C. 测试时把均值固定设为 1、方差固定设为 0</button>
+              <button class="quiz-opt" data-val="D">D. 测试时使用训练阶段所有样本累积统计得到的全局均值和方差来归一化测试样本</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P28！推理阶段常常一次只来 1 个样本，无法计算 batch 统计量，因此使用训练期间估算的全局均值和方差。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> Adagrad 优化器最著名的缺陷是“早衰（后期学不动）”，RMSProp 是如何解决这个问题的？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 把对全局历史梯度平方的无限累加，改为带衰减系数 $\alpha$ 的指数加权移动平均，只重点关注近期梯度幅度</button>
+              <button class="quiz-opt" data-val="B">B. 取消每个参数的独立学习率，强迫全网共用同一个固定学习率</button>
+              <button class="quiz-opt" data-val="C">C. 在分子上把梯度平方，让步长随着训练轮数指数级增大</button>
+              <button class="quiz-opt" data-val="D">D. 训练到一半时直接切换到随机猜测参数</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P35–P36！Adagrad 分母 $\sqrt{\sum_{i=0}^t (g^i)^2}$ 单调递增永不减小导致学习率趋零；RMSProp 引入 $\sigma^t = \sqrt{\alpha(\sigma^{t-1})^2 + (1-\alpha)(g^t)^2}$ 控制记忆长度，彻底治好早衰。</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 某全连接层在训练时使用丢弃率 $p = 40\%$ 的标准 Dropout（训练期不放大权重），则在<strong>测试推理阶段</strong>应当如何处理？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 测试时继续随机丢弃 40% 的神经元，权重不变</button>
+              <button class="quiz-opt" data-val="B">B. 测试时不丢弃神经元，但所有权重乘以 $0.4$</button>
+              <button class="quiz-opt" data-val="C">C. 测试时不丢弃神经元（No dropout），且所有权重乘以 $1 - 40\% = 0.6$</button>
+              <button class="quiz-opt" data-val="D">D. 测试时不丢弃神经元，且所有权重乘以 $1.4$</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P44–P45！训练时每次平均只有 $(1-p\%) = 60\%$ 的神经元在贡献信号，因此测试时全部神经元激活，权重必须乘以 $(1-p\%) = 0.6$，才能使加权和 $z' \approx z$ 期望一致！</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 与 L1 正则化相比，L2 正则化更容易产生大量精确等于 0 的权重，因此 L2 正则化更适合自动做稀疏特征选择。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！说反了！</strong>对应课件 P42–P43：<strong>L1 正则化</strong>每步恒定扣减 $\eta\lambda\text{sgn}(w)$（Always Delete），具有<strong>强稀疏性</strong>、产生大量为 0 的权重并自动做特征选择；<strong>L2 正则化</strong>只是按比例衰减 $(1-\eta\lambda)w$，权重趋近于 0 但永远不等于 0，会保留所有特征。</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> Adam 优化器本质上融合了 Momentum（利用一阶矩记录历史梯度方向惯性）与 RMSProp（利用二阶矩自适应调节每个参数的学习率），并加入了初期偏差修正项。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P37 Adam 算法伪代码：$m_t$ 对应 Momentum，$v_t$ 对应 RMSProp，$\hat{m}_t = m_t/(1-\beta_1^t)$ 与 $\hat{v}_t = v_t/(1-\beta_2^t)$ 修正初始从 0 启动导致的偏小误差。</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 什么是 Batch Normalization 中的「Internal Covariate Shift」？请写出 BN 的四个核心步骤，并说明为什么必须引入可学习参数 $\gamma$ 和 $\beta$。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>Internal Covariate Shift 含义</strong>：在深度网络训练中，随着前层参数不断更新，后层隐藏节点接收到的激活前输入分布会持续漂移，甚至落入激活函数的上下饱和两端，破坏独立同分布（IID）假设，导致梯度变小、训练缓慢甚至崩塌。</li>
+                  <li><strong>BN 四步计算</strong>：对当前 mini-batch $\{x_1, \dots, x_m\}$：① 求均值 $\mu_B = \frac{1}{m}\sum x_i$；② 求方差 $\sigma_B^2 = \frac{1}{m}\sum(x_i-\mu_B)^2$；③ 标准化 $\hat{x}_i = \frac{x_i-\mu_B}{\sqrt{\sigma_B^2+\epsilon}}$；④ 缩放和平移 $y_i = \gamma \hat{x}_i + \beta$。</li>
+                  <li><strong>引入 $\gamma, \beta$ 的原因</strong>：如果强行把所有层输入都死板锁死在均值 0、方差 1，对于 Sigmoid 等函数而言会始终局限在近似线性的中心区间，削弱网络的非线性拟合能力。引入可学习的 Scale($\gamma$) 与 Shift($\beta$)，能让网络在需要时自适应恢复到最合适的分布尺度（极端情况下当 $\gamma=\sqrt{\sigma_B^2+\epsilon}, \beta=\mu_B$ 可还原原始输入）。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 请简述 BN、LN、IN、GN 四种归一化方法在统计维度上的区别，并分别给出最典型的应用场景。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>BN（Batch Norm）</strong>：按<strong>每个通道</strong>独立统计，跨 Batch 维度与空间维度 $(N, H, W)$；最常用于 <strong>CV 图像分类/检测（大 Batch 场景）</strong>，但依赖 Batch 大小。</li>
+                  <li><strong>LN（Layer Norm）</strong>：按<strong>单个样本</strong>独立统计，跨所有通道与空间维度 $(C, H, W)$；完全不依赖 Batch 大小与序列长度，是 <strong>Transformer 与大语言模型（LLM）的首选</strong>。</li>
+                  <li><strong>IN（Instance Norm）</strong>：按<strong>单个样本的单个通道</strong>独立统计，仅跨空间维度 $(H, W)$；能去除单张图像各通道的亮度/对比度统计特征，常用于<strong>图像风格迁移与图像生成</strong>。</li>
+                  <li><strong>GN（Group Norm）</strong>：将单个样本的通道划分为若干组，在<strong>单样本的每组通道内</strong>跨空间统计；既保留跨通道相关性又不受 Batch 大小限制，适合<strong>显存受限的小 Batch 视觉任务</strong>。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 综合对比 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末推导 10</span> 请从损失函数求导与梯度更新公式出发，对比 L1 正则化与 L2 正则化在权重更新行为、稀疏性及异常值敏感度上的核心差异。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>L2 正则化</strong>：$L'(\theta) = L(\theta) + \frac{\lambda}{2}\sum w_i^2$，求导得 $\frac{\partial L'}{\partial w} = \frac{\partial L}{\partial w} + \lambda w$，更新公式为 $w^{t+1} = (1-\eta\lambda)w^t - \eta\frac{\partial L}{\partial w}$。由于权重乘以系数 $(1-\eta\lambda) < 1$（Weight Decay），权重越小衰减量越小，最终都会变小趋近于 0 但<strong>不会精确为 0</strong>；保留全部特征，对异常值敏感，解平滑稳定。</li>
+                  <li><strong>L1 正则化</strong>：$L'(\theta) = L(\theta) + \frac{\lambda}{2}\sum |w_i|$，求导得 $\frac{\partial L'}{\partial w} = \frac{\partial L}{\partial w} + \lambda\text{sgn}(w)$，更新公式为 $w^{t+1} = w^t - \eta\frac{\partial L}{\partial w} - \eta\lambda\text{sgn}(w^t)$。无论权重多小，每步都向 0 方向扣减固定步长 $\eta\lambda$（Always Delete），因此极易将弱权重压成<strong>精确 0（强稀疏性）</strong>，实现自动特征选择；对异常值不敏感，但在 0 点不可导导致解不稳定。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="../index.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 返回全书演进总览地图</a>
+          <a href="chap02.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;background:var(--primary);color:#fff;border-color:var(--primary);">下一章：Chap 2 CNN 卷积神经网络 →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap01-03-widgets.js"></script>
+</body>
+</html>

@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 2 CNN 卷积神经网络 · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap02" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第二章 · 计算机视觉基石 · 对应原课件 42 页</div>
+          <h1 class="chapter-title">Chap 2：CNN 卷积神经网络</h1>
+          <p class="chapter-subtitle">
+            为什么全连接网络处理图像会瞬间参数爆炸？本章从图像的三大视觉先验出发，手把手拆解局部连接、权值共享、多通道彩色卷积、Max Pooling 下采样与经典 VGG16 架构，再用梯度上升窥探“CNN 到底看到了什么”，最后剖析 AlphaGo 为何坚决不用池化，以及 CNN 在语音与文本中的跨界滑动规律。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 25 分钟 · 速通约 6 分钟</span>
+            <span class="meta-chip">🧪 内置 2 个交互实验 + 9 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末必考尺寸/参数计算 + 思考题（含 10 题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇背景铺垫与类比故事，仅保留<strong>必背定义、核心公式、原图要点、对比表、易错陷阱与自测题</strong>。如需某段详细白话解释，随时点右上角切回「📖 精读模式」。
+        </div>
+
+        <!-- 全章考前速通核心总览卡 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 图像三大先验</h4>
+              <p>① 模式远小于整图（<strong>局部连接</strong>）；② 同模式出现在不同区域（<strong>权值共享</strong>）；③ 下采样不改语义（<strong>池化</strong>）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. 卷积 = 简化版 FCN</h4>
+              <p>每个神经元只连局部小窗口且共用同一组 $K\times K$ 权重，参数量比全连接网络骤降数万倍。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. 必背尺寸与参数公式</h4>
+              <p>输出尺寸 $O = \lfloor\frac{W-K+2P}{S}\rfloor + 1$；参数量 $= C_{\text{out}}(K^2 C_{\text{in}} + 1)$；<strong>1 个卷积核产 1 个通道</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. Max Pooling 与 VGG16</h4>
+              <p>2×2 最大池化 <strong>0 参数</strong>，宽高减半、保留最强响应；VGG16 靠多层 $3\times 3$ 卷积替代大核，逐层通道翻倍、尺寸减半。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. CNN 可解释性</h4>
+              <p>浅层学边缘颜色，深层靠<strong>梯度上升</strong> $x^*=\arg\max_x a^k$ 可视化；直接最大化输出 $y^i$ 得白噪声，加 <strong>L1 约束</strong>才现数字轮廓。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. 跨界应用黄金考点</h4>
+              <p><strong>AlphaGo 不用 Max Pooling</strong>（棋盘删行列改变棋局）；<strong>语音</strong>沿频率移；<strong>文本</strong>卷积核宽=词向量全维，只沿词序移动！</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: 图像的三大先验与 CNN 整体架构 (Slides P6-P11)
+             ================================================================ -->
+        <h2 id="sec-why-cnn" data-toc="2.1 图像三大先验与 CNN 架构"><span class="sec-num">2.1</span> 为什么图像要用 CNN？三大视觉先验（对应 P6–P11）</h2>
+
+        <div class="deep-only">
+          <p>
+            如果拿第一章的全连接前馈网络（FCN）去识别一张很普通的 $100 \times 100$ 彩色照片（$100 \times 100 \times 3 = 30,000$ 个像素输入），仅仅第一层放 $1,000$ 个隐藏神经元，就需要 $30,000 \times 1,000 = \mathbf{3000\text{ 万}}$ 个权重参数！参数太多不仅算不动，还会瞬间过拟合。
+          </p>
+        </div>
+
+        <p>
+          <span class="term" data-term="cnn">CNN（卷积神经网络）</span> 之所以能把参数砍掉几个数量级，是因为它把<strong>人类看图像的三大天然规律</strong>（<span class="term" data-term="inductive-bias">归纳偏置</span>）直接写进了网络结构里（课件 P7–P11）：
+        </p>
+
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🔥 图像三大性质 → CNN 两大核心模块的严格对应（P7–P11 必背） <span class="tag-badge tag-exam">高频考点</span></div>
+          <ol>
+            <li><strong>Property 1：局部模式远小于整张图（Some patterns are much smaller than the whole image）</strong><br>
+              要识别“鸟嘴”，神经元根本不需要看完整张风景照，只需盯着一个小窗口（<span class="term" data-term="receptive-field">感受野</span>）即可 → <strong>卷积层的局部连接（Sparse Connectivity）</strong>。</li>
+            <li><strong>Property 2：相同的模式会出现在图像不同区域（The same patterns appear in different regions）</strong><br>
+              鸟嘴可能出现在照片左上角，也可能出现在正中央，没必要训练两个不同的“鸟嘴检测器” → <strong>卷积层的<span class="term" data-term="weight-sharing">权值共享（Weight Sharing）</span></strong>。</li>
+            <li><strong>Property 3：对像素做下采样不会改变物体类别（Subsampling the pixels will not change the object）</strong><br>
+              把一只蓝鸟的照片隔行隔列抽样缩小一倍，人眼依然一眼认出它是鸟 → <strong><span class="term" data-term="max-pooling">Max Pooling（最大池化）</span></strong>。</li>
+          </ol>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap02/slide08_weight_sharing.png" alt="课件 P8 权值共享示意图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P8</span>
+            <strong>Property 2 直观图解（权值共享）</strong>：左上角的“鸟嘴检测器”和正中间的“鸟嘴检测器”干的是完全一样的活（<code>Do almost the same thing</code>），因此直接复用<strong>同一套权重参数</strong>（同一个卷积核在全图滑动扫描）！
+          </div>
+        </div>
+
+        <!-- 自绘高清矢量图：完整 CNN 流水线与三大性质映射 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 215" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="c2-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+              </defs>
+              <!-- Input -->
+              <rect x="14" y="42" width="90" height="86" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+              <text x="59" y="80" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">输入图像</text>
+              <text x="59" y="100" text-anchor="middle" font-size="10.5" fill="#1d4ed8">H × W × C</text>
+
+              <line x1="108" y1="85" x2="136" y2="85" stroke="#475569" stroke-width="2" marker-end="url(#c2-arr)"/>
+
+              <!-- Repeated block box -->
+              <rect x="142" y="14" width="388" height="142" rx="12" fill="var(--bg-elevated)" stroke="#2563eb" stroke-dasharray="5,4" stroke-width="1.6"/>
+              <text x="336" y="34" text-anchor="middle" font-size="11.5" font-weight="800" fill="#2563eb">可重复堆叠 N 次（自动提取：浅层边缘 → 深层物体）</text>
+
+              <rect x="156" y="52" width="106" height="66" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+              <text x="209" y="80" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1e3a8a">Convolution</text>
+              <text x="209" y="99" text-anchor="middle" font-size="10" fill="#2563eb">性质 1 + 性质 2</text>
+
+              <line x1="266" y1="85" x2="290" y2="85" stroke="#475569" stroke-width="1.8" marker-end="url(#c2-arr)"/>
+
+              <rect x="294" y="52" width="102" height="66" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.6"/>
+              <text x="345" y="80" text-anchor="middle" font-size="12.5" font-weight="800" fill="#166534">Max Pooling</text>
+              <text x="345" y="99" text-anchor="middle" font-size="10" fill="#15803d">性质 3（下采样）</text>
+
+              <line x1="400" y1="85" x2="422" y2="85" stroke="#475569" stroke-width="1.8" marker-end="url(#c2-arr)"/>
+
+              <rect x="426" y="52" width="90" height="66" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+              <text x="471" y="80" text-anchor="middle" font-size="12" font-weight="800" fill="#475569">Conv+Pool</text>
+              <text x="471" y="99" text-anchor="middle" font-size="10" fill="#64748b">× 多次重复</text>
+
+              <line x1="534" y1="85" x2="560" y2="85" stroke="#475569" stroke-width="2" marker-end="url(#c2-arr)"/>
+
+              <!-- Flatten -->
+              <rect x="564" y="46" width="84" height="78" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+              <text x="606" y="80" text-anchor="middle" font-size="12.5" font-weight="800" fill="#92400e">Flatten</text>
+              <text x="606" y="99" text-anchor="middle" font-size="10" fill="#b45309">3D 拉直 1D</text>
+
+              <line x1="652" y1="85" x2="678" y2="85" stroke="#475569" stroke-width="2" marker-end="url(#c2-arr)"/>
+
+              <!-- FC -->
+              <rect x="682" y="42" width="124" height="86" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+              <text x="744" y="75" text-anchor="middle" font-size="12.5" font-weight="800" fill="#5b21b6">FC + Softmax</text>
+              <text x="744" y="96" text-anchor="middle" font-size="10.5" fill="#6d28d9">输出类别概率</text>
+              <text x="744" y="113" text-anchor="middle" font-size="10" fill="#7c3aed">cat / dog / ...</text>
+
+              <!-- Bottom takeaway labels -->
+              <text x="209" y="185" text-anchor="middle" font-size="11" font-weight="700" fill="#2563eb">↑ 提取局部特征（宽高略变，通道=核数）</text>
+              <text x="606" y="185" text-anchor="middle" font-size="11" font-weight="700" fill="#7c3aed">↑ 接回全连接分类头</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘架构图</span>
+            <strong>完整 CNN 流水线与三大性质映射（对应课件 P10–P11）</strong>：前段 <code>[Conv + Max Pooling] × N</code> 负责把原始像素变成越来越小、但通道越来越深的高级语义特征图；后段 <span class="term" data-term="flatten">Flatten</span> 展平后送入第一章学的全连接网络完成最终分类！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: 卷积操作详解与彩色多通道卷积 (Slides P12-P19)
+             ================================================================ -->
+        <h2 id="sec-conv" data-toc="2.2 卷积操作、步幅与彩色多通道"><span class="sec-num">2.2</span> 卷积操作详解：局部连接、权值共享与彩色多通道（对应 P12–P19）</h2>
+
+        <h3>2.2.1 二维卷积的本质：滑窗内积 = 稀疏且共享权重的全连接</h3>
+        <p>
+          一个 $3\times 3$ 的<span class="term" data-term="convolution">卷积核（Filter / Kernel）</span>就像一块印有特定图案的“小印章”（如课件 P12 的 Filter 1 主对角线全是 $+1$，专抓斜线；Filter 2 中间竖列全是 $+1$，专抓竖线）。把它按<span class="term" data-term="stride-padding">步幅（Stride）</span>在 $6\times 6$ 图像上从左到右、从上到下滑动，每到一个位置就做 9 个数的<strong>对应相乘再求和（内积）</strong>，填进输出矩阵——这张输出矩阵就是<span class="term" data-term="feature-map">特征图（Feature Map）</span>！
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap02/slide13_conv_sparse_conn.png" alt="课件 P13 卷积是局部连接的简化版全连接" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P13</span>
+            <strong>深刻洞见：卷积其实就是剪掉大量连线的 FCN！</strong>把 $6\times 6$ 图像拉成 36 个输入节点，全连接网络需要连 36 条线；而卷积层的输出神经元 <code>3</code> 只连接感受野内的 <strong>9 个输入节点</strong>（1,2,3, 7,8,9, 13,14,15），其余 27 条权重强行置 0；并且所有输出节点共用这 9 个彩色权重（<code>Less parameters!</code>）！
+          </div>
+        </div>
+
+        <!-- 互动实验 1：课件原矩阵 6x6 卷积步进实验室 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：2D 卷积逐格步进与感受野实验室（100% 还原课件 P12–P16 原矩阵）</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            使用课件原版 $6\times 6$ 图像与 Filter 1 / Filter 2！切换 <strong>Stride = 1 (输出 4×4)</strong> 与 <strong>Stride = 2 (输出 2×2)</strong>，点击输出特征图任意格子，实时看红框感受野与 9 项内积算式！
+          </div>
+          <div id="lab-chap02-conv"></div>
+        </div>
+
+        <h3>2.2.2 彩色 RGB 图像怎么卷积？（P17–P19 必考易错点！）</h3>
+        <div class="callout callout-warn exam-highlight">
+          <div class="callout-title">⚠️ 期末超高频易错坑：彩色图（3 通道）的 1 个卷积核到底有几个参数？输出几张特征图？ <span class="tag-badge tag-exam">易错陷阱</span></div>
+          <ul>
+            <li><strong>单个卷积核的深度必须等于输入通道数 $C_{\text{in}}$！</strong>对于 $H\times W\times 3$ 的 RGB 彩色图，<strong>1 个</strong> $3\times 3$ 卷积核实际上是一个 <strong>$3\times 3\times 3$ 的立方体</strong>（含 $27$ 个权重 + $1$ 个偏置）。</li>
+            <li><strong>单核只输出 1 张（单通道）特征图！</strong>卷积核的 R、G、B 三片分别与图像的 R、G、B 通道做二维卷积，再把三个结果<strong>逐像素相加</strong>汇成<strong>1 张</strong>二维输出特征图。</li>
+            <li><strong>输出特征图的通道数 = 卷积核的个数 $m$（Each filter is a channel）！</strong>想要 64 通道输出，就放 $m=64$ 个独立的 $3\times 3\times 3$ 卷积核。</li>
+          </ul>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap02/slide18_colorful_conv.png" alt="课件 P18 彩色图像多通道卷积" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P18</span>
+            <strong>RGB 三通道卷积求和图解</strong>：输入 3 个通道分别与单个卷积核对应的 3 个 $3\times 3$ 切片做卷积，得到 3 张中间图，最后用中间红色的 <strong><code>+</code></strong> 逐元素相加，合并成 <strong>1 张</strong>输出特征图！
+          </div>
+        </div>
+
+        <!-- 必考公式卡片：输出尺寸与参数量 -->
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：卷积层输出尺寸与参数量计算（期末必考计算题）</span>
+            <span class="tag-badge tag-exam">必考计算</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话口诀</strong>：输出边长看“原图加两头补零、减去核宽、除以步幅向下取整、再加 1”；总参数量记住“<strong>核高 × 核宽 × 输入通道 + 1 偏置，再乘核个数</strong>”——它和输入图像多大（$W\times H$）完全无关！
+          </div>
+          <div class="formula-math">
+            $$O = \left\lfloor \frac{W - K + 2P}{S} \right\rfloor + 1,\qquad \text{Params} = C_{\text{out}} \times (K_h \times K_w \times C_{\text{in}} + 1)$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$W$</strong>：输入特征图边长（宽/高）</div>
+            <div class="symbol-item"><strong>$K$</strong>：卷积核大小（如 $3$）</div>
+            <div class="symbol-item"><strong>$P$</strong>：零填充层数（Zero Padding）</div>
+            <div class="symbol-item"><strong>$S$</strong>：步幅（Stride）；<strong>$C_{\text{in}}, C_{\text{out}}$</strong>：输入/输出通道数</div>
+          </div>
+          <details class="worked-example">
+            <summary>🧮 点击展开：VGG16 第一层卷积输出尺寸与参数量手算演练</summary>
+            <div class="worked-body">
+              <p>已知输入为 RGB 图像 $224 \times 224 \times 3$，使用 <strong>64 个</strong> $3\times 3$ 卷积核，步幅 $S=1$，零填充 $P=1$（含偏置项）：</p>
+              <ol>
+                <li><strong>输出特征图尺寸</strong>：$O = \lfloor(224 - 3 + 2\times 1)/1\rfloor + 1 = \mathbf{224}$，故输出张量形状为 <strong>$224 \times 224 \times 64$</strong>（这就是 $3\times 3$ 核配 $P=1, S=1$ 保持尺寸不变的黄金组合！）。</li>
+                <li><strong>本层参数量</strong>：每个卷积核有 $3\times 3\times 3 = 27$ 个权重 + $1$ 个偏置 = $28$ 参数；64 个卷积核共 $64 \times 28 = \mathbf{1,792}$ 个参数！</li>
+                <li><strong>若紧接一层 $2\times 2, S=2$ 的 Max Pooling</strong>：尺寸减半成 <strong>$112 \times 112 \times 64$</strong>，参数量增加 <strong>$0$</strong>。</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: Max Pooling、Flatten 与 VGG16 实战剖析 (Slides P20-P32)
+             ================================================================ -->
+        <h2 id="sec-pooling-vgg" data-toc="2.3 Max Pooling 与 VGG16 架构"><span class="sec-num">2.3</span> Max Pooling、Flatten 与经典 VGG16 剖析（对应 P20–P32）</h2>
+
+        <p>
+          经过卷积得到多张特征图后，紧接着通常会做一次 <span class="term" data-term="max-pooling">Max Pooling（最大池化）</span>：把特征图划分成互不重叠的 $2\times 2$ 小格子，每格只挑出<strong>最大的那个数</strong>留下来（课件 P21–P22）。
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap02/slide21_max_pooling.png" alt="课件 P21 Max Pooling 计算示例" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P21</span>
+            <strong>2×2 Max Pooling 逐窗取大</strong>：左侧 Filter 1 的 $4\times 4$ 特征图分成 4 个红框，分别取最大值得到 $2\times 2$ 矩阵 $\begin{bmatrix}3 & 0\\3 & 1\end{bmatrix}$；右侧 Filter 2 同样得到 $\begin{bmatrix}-1 & 1\\0 & 3\end{bmatrix}$。两张 $2\times 2$ 图叠在一起就成了“<strong>更小但有 2 个通道的新图像</strong>”（P22）！
+          </div>
+        </div>
+
+        <div class="callout callout-intuition deep-only">
+          <div class="callout-title">💡 Max Pooling 的三大好处</div>
+          <ul>
+            <li><strong>大幅降维减算力</strong>：$2\times 2$ 池化直接把后续层的输入像素数压缩到 <strong>$1/4$</strong>，且池化层本身<strong>没有任何可学习参数</strong>。</li>
+            <li><strong>天然的局部平移不变性</strong>：只要某个局部特征（比如猫耳尖）在 $2\times 2$ 窗口里稍微左移或右移 1 个像素，最大值依然不变！</li>
+            <li><strong>扩大后续感受野</strong>：池化后的 1 个像素代表了原图更大一片区域，后续卷积层能更快“看到全局”。</li>
+          </ul>
+        </div>
+
+        <h3>2.3.1 经典深度 CNN 范本：VGG16 架构拆解（P25–P32）</h3>
+        <div class="figure-card exam-highlight">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap02/slide26_vgg16_arch.png" alt="课件 P26 VGG16 经典架构图" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P26</span>
+            <strong>VGG16 的优雅美学（5 个卷积模块 + 3 层全连接）</strong>：输入 $224\times 224\times 3$ 依次穿过 5 组 <code>Conv3×3 + ReLU + MaxPool</code>——注意看数字规律：每过一次 MaxPool，<strong>空间尺寸精准减半</strong>（$224\to 112\to 56\to 28\to 14\to 7$），同时<strong>通道数精准翻倍</strong>（$64\to 128\to 256\to 512\to 512$），最后 Flatten 成 $7\times 7\times 512 = 25,088$ 维向量，接 3 层 FC（$4096\to 4096\to 1000$）输出千类概率！
+          </div>
+        </div>
+
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 补充理解：VGG16 为什么偏爱连续堆叠多个 $3\times 3$ 卷积核，而不用 $5\times 5$ 或 $7\times 7$？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+          <p>
+            <strong>两层 $3\times 3$ 卷积的感受野完全等于一层 $5\times 5$，三层 $3\times 3$ 等价于一层 $7\times 7$！</strong>但好处压倒性：假设输入输出通道均为 $C$，三层 $3\times 3$ 参数量为 $3\times(9C^2) = \mathbf{27C^2}$，远少于一层 $7\times 7$ 的 $\mathbf{49C^2}$；而且中间多了 <strong>3 次 ReLU 非线性激活</strong>，表达能力更强！
+          </p>
+        </div>
+
+        <!-- 互动实验 2：尺寸、感受野与 FCN vs CNN 参数量对比器 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：特征图尺寸、池化与 FCN vs CNN 参数量计算器</div>
+            <span class="figure-badge badge-lab">实时公式计算</span>
+          </div>
+          <div class="lab-desc">
+            自由调节图像边长 $W$、输入通道 $C_{\text{in}}$、核尺寸 $K$、填充 $P$、步幅 $S$ 与核数 $C_{\text{out}}$，实时验证输出维度、堆叠感受野，以及 CNN 相比同等规模全连接网络（FCN）到底省了多少万倍参数！
+          </div>
+          <div id="lab-chap02-params"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: 可解释性——CNN 到底学到了什么？ (Slides P33-P37)
+             ================================================================ -->
+        <h2 id="sec-explain" data-toc="2.4 可解释性：CNN 学到了什么？"><span class="sec-num">2.4</span> 可解释性探索：CNN 到底学到了什么？（对应 P33–P37）</h2>
+
+        <p>
+          训练好的 CNN 像个黑盒，我们怎么偷看它内部到底在检测什么图案？课件 P33–P37 按从浅到深给出了三种可视化方法：
+        </p>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap02/slide33_first_layer_filters.png" alt="课件 P33 AlexNet 第一层卷积核可视化" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P33</span>
+              <strong>第一层：直接画卷积核权重（AlexNet 11×11）</strong>：第一层直接看像素，可视化出来清一色是<strong>不同方向的黑白边缘条纹（类似 Gabor 滤波器）和红绿蓝颜色斑点</strong>——完全是网络自己从数据学出来的！
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap02/slide37_gradient_ascent_reg.png" alt="课件 P37 梯度上升可视化与正则化对比" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P37</span>
+              <strong>输出层可视化与“深度网络易被欺骗”</strong>：左图直接用梯度上升求 $x^* = \arg\max_x y^i$，结果全是人眼完全看不出数字 0–8 的<strong>电视雪花噪点</strong>（<em>Deep Neural Networks are Easily Fooled</em>）！右图加入 <strong>L1 像素稀疏约束</strong> $-\sum_{i,j}|x_{ij}|$ 后，图里才隐约浮现出数字的笔画轮廓！
+            </div>
+          </div>
+        </div>
+
+        <div class="formula-card">
+          <div class="formula-header">
+            <span class="formula-name">📐 核心公式 2：<span class="term" data-term="gradient-ascent">梯度上升（Gradient Ascent）</span>反推深层偏好图（P34–P37）</span>
+            <span class="tag-badge tag-exam">常考概念</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：训练网络时是“固定图片 $x$，调权重 $w$ 最小化误差”；可视化 CNN 时反过来——<strong>固定训练好的权重 $w$，把输入图片 $x$ 当作可调变量，用梯度上升不断修改图片像素</strong>，直到某个卷积核的激活总和 $a^k$ 或某类得分 $y^i$ 飙到最高！
+          </div>
+          <div class="formula-math">
+            $$\text{激活度：}\ a^k = \sum_{i}\sum_{j} a_{ij}^k,\qquad \text{反推图像：}\ x^* = \arg\max_{x}\left(y^i - \sum_{i,j}|x_{ij}|\right)$$
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: 跨界应用与边界思考：围棋、语音、文本 (Slides P38-P41)
+             ================================================================ -->
+        <h2 id="sec-applications" data-toc="2.5 跨界应用：围棋、语音、文本"><span class="sec-num">2.5</span> 跨界应用与边界思考：AlphaGo、语音与文本（对应 P38–P41）</h2>
+
+        <p>
+          检验你是否真正吃透 CNN 的终极试金石，就是判断<strong>“非图像任务能不能用 CNN？三大性质分别还成立吗？”</strong>（课件 P38–P41，超高频思考简答题！）：
+        </p>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;">
+          <div class="figure-card exam-highlight" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap02/slide39_alphago_no_pooling.png" alt="课件 P39 AlphaGo 不用 Max Pooling" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P39</span>
+              <strong>🔥 期末明星考点：为什么 AlphaGo 用 CNN 却坚决不用 Max Pooling？</strong>围棋 $19\times 19$ 棋盘满足性质 1（局部定式远小于整盘棋，首层用 $5\times 5$ 卷积）和性质 2（同一个“征子/双打吃”棋型可能出现在棋盘任意角落，适合权值共享）；但<strong>彻底违背性质 3</strong>——把棋盘隔行隔列抽样（Pooling）删掉一半交叉点后，黑白棋子的死活与胜负会面目全非！因此 AlphaGo 全程做 Zero Padding 保持 $19\times 19$ 原尺寸，<strong>彻底弃用 Max Pooling</strong>！
+            </div>
+          </div>
+          <div class="figure-card exam-highlight" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap02/slide41_text_cnn.png" alt="课件 P41 TextCNN 文本卷积滑动方向" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P41</span>
+              <strong>🔥 文本 CNN（TextCNN）的滑动方向陷阱（图中红框问号！）</strong>：把句子排成矩阵 $S \in \mathbb{R}^{d\times |s|}$（每列是一个词的 $d$ 维词向量）。卷积核 $F \in \mathbb{R}^{d\times m}$ 的高度必须<strong>一次性盖满整个词向量维度 $d$</strong>，只沿<strong>水平（词序列）方向</strong>滑动提取 $m$-gram 短语！<strong>为什么不能沿红色竖箭头方向滑动？</strong>因为词向量的第 1 维和第 2 维之间没有像图像像素那样的空间局部相关性，共享权重毫无意义！
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>任务领域</th>
+                <th>输入表示形态</th>
+                <th>卷积核怎么滑？</th>
+                <th>能不能用 Max Pooling？</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>图像（Image）</strong></td>
+                <td>$H \times W \times 3$ 像素网格</td>
+                <td>二维平面上沿<strong>宽、高两个方向</strong>滑动</td>
+                <td>✅ 可以（下采样不改变物体语义）</td>
+              </tr>
+              <tr>
+                <td><strong>围棋（AlphaGo）</strong></td>
+                <td>$19 \times 19 \times 48$ 棋盘特征平面</td>
+                <td>沿棋盘 2D 平面滑动（Zero Padding 保尺寸）</td>
+                <td><strong>❌ 严禁使用！</strong>（删行列会彻底摧毁棋局位置与胜负）</td>
+              </tr>
+              <tr>
+                <td><strong>语音（Speech，P40）</strong></td>
+                <td>时频语谱图（Spectrogram：时间 × 频率）</td>
+                <td>课件 P40 强调<strong>沿频率（Frequency）方向移动</strong>（捕捉不同说话人音高偏移导致的频谱平移）</td>
+                <td>✅ 可做局部频域/时域池化</td>
+              </tr>
+              <tr>
+                <td><strong>文本（Text，P41）</strong></td>
+                <td>词向量矩阵 $S \in \mathbb{R}^{d \times |s|}$</td>
+                <td>核高等于词向量全维 $d$，<strong>只沿词序列（时间）方向 1D 滑动</strong>，不沿 Embedding 维滑动</td>
+                <td>✅ 常在全句序列维做 1-Max Pooling 提取最显著短语特征</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 6: 互动自测题与高频简答题
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="2.6 互动自测与期末高频题"><span class="sec-num">2.6</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 一张 $32 \times 32 \times 3$ 的 RGB 彩色图像，输入到一个包含 <strong>16 个 $5\times 5$ 卷积核</strong>的卷积层（步幅 $S=1$，零填充 $P=0$，含偏置项）。请问该层的输出特征图尺寸和总参数量分别是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 输出 $28\times 28\times 3$，参数量 $16\times(25+1)=416$</button>
+              <button class="quiz-opt" data-val="B">B. 输出 $28\times 28\times 16$，参数量 $16\times(5\times 5\times 3+1)=1,216$</button>
+              <button class="quiz-opt" data-val="C">C. 输出 $32\times 32\times 16$，参数量 $16\times(5\times 5\times 3)=1,200$</button>
+              <button class="quiz-opt" data-val="D">D. 输出 $28\times 28\times 48$，参数量 $48\times(25+1)=1,248$</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>输出边长 $O = (32 - 5 + 0)/1 + 1 = 28$；16 个卷积核对应 16 个输出通道，故输出 $28\times 28\times 16$。每个卷积核深 3 通道，含 $5\times 5\times 3 + 1 = 76$ 参数，总参数 $16\times 76 = 1,216$！</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 在 CNN 的三大图像先验假设中，「同一个“鸟嘴检测器”可以检测出现在左上角或画面正中间的鸟嘴」对应的是哪项核心设计？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 权值共享（Weight Sharing）</button>
+              <button class="quiz-opt" data-val="B">B. 最大池化（Max Pooling）</button>
+              <button class="quiz-opt" data-val="C">C. 展平操作（Flatten）</button>
+              <button class="quiz-opt" data-val="D">D. 梯度上升（Gradient Ascent）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P8（Property 2）！同一特征会出现在图像不同位置，因此不同位置共享同一套卷积核权重参数。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 对一个 $14\times 14\times 512$ 的特征图做一次窗口大小 $2\times 2$、步幅 $S=2$ 的 Max Pooling，输出尺寸和该池化层自身引入的可学习参数量分别是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. $7\times 7\times 256$，参数量 $4\times 512 = 2,048$</button>
+              <button class="quiz-opt" data-val="B">B. $7\times 7\times 512$，参数量 $2\times 2\times 512 = 2,048$</button>
+              <button class="quiz-opt" data-val="C">C. $14\times 14\times 512$，参数量 $0$</button>
+              <button class="quiz-opt" data-val="D">D. $7\times 7\times 512$，参数量 $0$</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>Max Pooling 逐通道独立在空间窗口取最大值，宽高各减半（$14\to 7$），<strong>通道数保持不变（仍为 512）</strong>，且没有任何需要学习的权重参数（0 参数）！</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 用梯度上升法 $x^* = \arg\max_x y^i$ 去反推令数字分类 CNN 输出“数字 3”置信度最高的输入图像时，如果不加任何正则约束，往往会得到什么？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 一张非常工整清晰的手写数字 3</button>
+              <button class="quiz-opt" data-val="B">B. 一张纯黑色全零图像</button>
+              <button class="quiz-opt" data-val="C">C. 一张人眼完全看不出数字、宛如雪花噪点的图像（说明深度网络容易被欺骗）</button>
+              <button class="quiz-opt" data-val="D">D. 梯度恒为 0，算法无法迭代</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P36–P37（<em>Deep Neural Networks are Easily Fooled</em>）！只有额外加入像 $-\sum|x_{ij}|$ 这样的像素稀疏先验约束后，才会隐约浮现出数字笔画。</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 在 TextCNN（课件 P41）中，输入句子矩阵形状为 $d \times |s|$（$d$ 为词向量维度，$|s|$ 为词数），卷积核应当如何设计并滑动？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 使用 $3\times 3$ 小核，同时沿词向量维度和词序列方向二维滑动</button>
+              <button class="quiz-opt" data-val="B">B. 卷积核高度覆盖整个词向量维度 $d$（形状 $d\times m$），只沿词序列方向一维滑动</button>
+              <button class="quiz-opt" data-val="C">C. 卷积核宽度覆盖整句长度 $|s|$，只沿词向量维度上下滑动</button>
+              <button class="quiz-opt" data-val="D">D. 不能使用卷积核，只能把词矩阵直接送进 Max Pooling</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P41！词向量的不同维度之间没有空间平移不变性，不能沿 Embedding 维滑动共享权重；卷积核必须覆盖完整词向量维度 $d$，沿词序方向滑动提取 $m$-gram 局部语境。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 卷积层的参数总量与输入图像的分辨率（宽 $W$ × 高 $H$）成正比，图像分辨率翻倍时，卷积核的参数量也会翻倍。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>由于权值共享，卷积层的参数量 $C_{\text{out}}(K^2 C_{\text{in}} + 1)$ <strong>完全与输入图像的空间宽高 $W, H$ 无关</strong>！图像变大只会增加计算量（滑窗次数增多），不会增加卷积核本身的参数量。</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 从网络连接的数学本质上看，二维卷积层可以看作是一种施加了“局部稀疏连接”和“权值共享”强约束的特殊全连接层。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P13！CNN 是全连接网络的子集（也是后面 Chap 5 中 Self-Attention 的子集），正是这些先验约束赋予了 CNN 强大的少样本泛化能力。</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 为什么 AlphaGo 能够使用 CNN 来评估 $19\times 19$ 的围棋盘面，但却坚决不使用 Max Pooling 层？请结合图像三大性质作答。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>满足性质 1（局部模式小）</strong>：围棋中大量局部棋型与定式（如虎口、双打吃、眼位）都集中在 $3\times 3$ 或 $5\times 5$ 的局部小区域内，因此适合用局部感受野卷积提取（AlphaGo 首层用 $5\times 5$、后续用 $3\times 3$）。</li>
+                  <li><strong>满足性质 2（同模式出现在不同区域）</strong>：相同的攻防棋型可能出现在棋盘的左上角、右下角或中腹，适合用权值共享的卷积核在全盘扫描。</li>
+                  <li><strong>违背性质 3（下采样不改变对象）</strong>：图像缩小一倍“鸟还是鸟”，但围棋对每个交叉点的精确坐标极度敏感——一旦用 Max Pooling 抽掉隔行隔列的交叉点，棋子的“气”、连接关系与死活会彻底崩坏，整个棋局变成另一盘棋！因此 AlphaGo 使用 Zero Padding 始终保持 $19\times 19$ 空间尺寸，坚决不用 Max Pooling。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 计算 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末计算 9</span> 给定一个输入为 $64\times 64\times 3$ 的图像，依次经过：① Conv1（32 个 $3\times 3$ 卷积核，$S=1, P=1$）；② MaxPool1（$2\times 2, S=2$）；③ Conv2（64 个 $3\times 3$ 卷积核，$S=1, P=1$）；④ MaxPool2（$2\times 2, S=2$）；⑤ Flatten 后接输出为 10 类的全连接层。请计算每步输出形状以及各层参数量（含偏置）。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准分步计算答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>Conv1</strong>：输出边长 $(64-3+2)/1 + 1 = 64 \implies$ 形状 <strong>$64\times 64\times 32$</strong>；参数量 $= 32\times(3\times 3\times 3 + 1) = \mathbf{896}$。</li>
+                  <li><strong>MaxPool1</strong>：形状减半为 <strong>$32\times 32\times 32$</strong>；参数量 $= \mathbf{0}$。</li>
+                  <li><strong>Conv2</strong>：输出边长 $(32-3+2)/1 + 1 = 32 \implies$ 形状 <strong>$32\times 32\times 64$</strong>；参数量 $= 64\times(3\times 3\times 32 + 1) = 64\times 289 = \mathbf{18,496}$。</li>
+                  <li><strong>MaxPool2</strong>：形状减半为 <strong>$16\times 16\times 64$</strong>；参数量 $= \mathbf{0}$。</li>
+                  <li><strong>Flatten + FC(10)</strong>：展平维度 $= 16\times 16\times 64 = \mathbf{16,384}$；全连接层参数量 $= 10\times(16,384 + 1) = \mathbf{163,850}$。（可见末端全连接层往往占全网最大参数量！）</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 10</span> 请说明彩色 RGB 图像经过单个卷积核与经过 $m$ 个卷积核的计算过程有何特点，并简述 VGG16 用多个连续 $3\times 3$ 卷积核替代大卷积核（如 $7\times 7$）的优势。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>多通道彩色卷积过程</strong>：对于 3 通道 RGB 图像，<strong>单个</strong> $K\times K$ 卷积核实际包含 3 个通道的 $K\times K$ 权重切片；它分别与 R、G、B 通道做二维卷积后再将 3 个结果<strong>逐元素相加</strong>（加偏置），输出 <strong>1 张</strong>二维特征图。使用 <strong>$m$ 个独立卷积核</strong>则会产出 $m$ 张特征图，堆叠成深度为 $m$ 的三维特征张量。</li>
+                  <li><strong>连续 $3\times 3$ 卷积替代 $7\times 7$ 的两大优势</strong>：① <strong>同等感受野下参数量大幅减少</strong>（3 层 $3\times 3$ 与 1 层 $7\times 7$ 感受野均为 $7\times 7$，但参数比约 $27:49$，减少约 45%）；② <strong>非线性表达更强</strong>（3 层串联包含 3 次 ReLU 非线性激活，而单层 $7\times 7$ 只有 1 次）。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap01.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 1 神经网络基础与训练技巧</a>
+          <a href="chap03.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;background:var(--primary);color:#fff;border-color:var(--primary);">下一章：Chap 3 GAN 生成对抗网络 →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap01-03-widgets.js"></script>
+</body>
+</html>

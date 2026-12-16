@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 4 RNN 与 LSTM 循环网络 · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap04" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第四章 · 序列建模基石 · 对应原课件 56 页</div>
+          <h1 class="chapter-title">Chap 4：循环神经网络（RNN 与 LSTM）</h1>
+          <p class="chapter-subtitle">
+            当输入不再是一张固定尺寸的图片，而是一句长短不一的话或一段连续语音，神经网络该如何拥有“记忆”？本章从槽位填充动机出发，彻底讲透 RNN 参数共享与时间展开、梯度消失/爆炸的 $w^{999}$ 数学真相、LSTM 三大门控的加法记忆高速公路，以及语音识别 CTC 与机器翻译 Seq2Seq。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 32 分钟 · 速通约 7 分钟</span>
+            <span class="meta-chip">🧪 内置 3 个交互实验 + 9 张课件原图批注</span>
+            <span class="meta-chip">🎯 期末高频核心章（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇铺垫与白话故事，仅保留<strong>核心概念、必考公式、课件原图、对比表、易错陷阱与自测题</strong>。点右上角可随时切回「📖 精读模式」。
+        </div>
+
+        <!-- 全章考前速通核心总览卡 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. RNN 为何诞生</h4>
+              <p>面对变长序列（文本/语音），普通 FCN 没有<strong>记忆（Memory）</strong>；RNN 把上一时刻隐藏状态 $a^{t-1}$ 存下送入下一时刻，且<strong>跨时间步共享同一套权重</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. Elman vs Jordan &amp; 双向</h4>
+              <p><strong>Elman</strong> 存隐藏层输出，<strong>Jordan</strong> 存最终网络输出 $y^t$；<strong>Bi-RNN</strong> 正反向拼接同时看上文和下文。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. RNN 训练顽疾</h4>
+              <p>长序列反复连乘权重 $w^{T-1}$ 导致误差曲面极度崎岖（悬崖+平原）：$|w|&gt;1$ <strong>梯度爆炸</strong>（靠 <strong>Gradient Clipping</strong> 缓解），$|w|&lt;1$ <strong>梯度消失</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. LSTM 三门与参数量</h4>
+              <p>用<strong>输入门、遗忘门、输出门</strong>（Sigmoid 0~1）控制记忆细胞 $c$，每个单元 4 输入 1 输出，<strong>参数量是普通 RNN 的 4 倍</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. LSTM 治消失的本质</h4>
+              <p>记忆更新采用<strong>加法</strong> $c' = g(z)f(z_i)+c f(z_f)$，只要遗忘门打开历史信息不衰减！⚠️ <strong>仅解决梯度消失，不能自动消除梯度爆炸</strong>；GRU 是其简化版。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. 三大序列输出形态</h4>
+              <p><strong>Many-to-One</strong>（情感分析）、<strong>Many-to-Many 输出更短</strong>（语音识别 <strong>CTC</strong> 加空符 $\phi$）、<strong>Many-to-Many 任意长度</strong>（<strong>Seq2Seq</strong> 加停止符 <code>===</code>）。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: Vector Set as Input & Slot Filling (P6-P14)
+             ================================================================ -->
+        <h2 id="sec-motivation" data-toc="4.1 变长序列与槽位填充动机"><span class="sec-num">4.1</span> 当输入变成“向量序列”：为什么神经网络需要记忆？（对应 P6–P14）</h2>
+
+        <div class="deep-only">
+          <p>
+            前三章（FCN、CNN、GAN）处理的输入大多是<strong>固定维度的单个向量或固定尺寸图像</strong>。但现实世界中有大量数据天生是<strong>长度不固定的“向量序列（Vector Set）”</strong>——比如长短各异的文本句子、不同时长的语音片段。在把它们送进神经网络之前，首先要把每个基本单元变成数值向量：
+          </p>
+          <ul>
+            <li><strong>文本（Text，P8–P9）</strong>：
+              <ul>
+                <li><span class="term" data-term="one-hot">One-hot Encoding（1-of-N 编码）</span>：词表有多大就开多长的向量，该词位为 1 其余全 0。缺点：维度爆炸、任意两词正交无语义关系，遇到词表外新词（如 <code>Sauron</code>、<code>Gandalf</code>）只能全扔进统一的 <code>Other</code> 维。</li>
+                <li><span class="term" data-term="word-hashing">Word Hashing（词哈希）</span>：把单词按 3 个连续字母切分（如 <code>apple</code> → <code>a-p-p, p-p-l, p-l-e</code>），映射到 $26\times 26\times 26$ 维向量对应位置置 1，既能压缩维度又能天然表示未登录生僻词。</li>
+                <li><span class="term" data-term="word-embedding">Word Embedding（词嵌入）</span>：将词映射到低维稠密向量空间，语义相近的词（如 <code>dog / cat / rabbit</code>、<code>jump / run</code>）在空间中自然聚在一起。</li>
+              </ul>
+            </li>
+            <li><strong>语音（Speech，P10）</strong>：每隔 <code>10ms</code> 滑动一个 <code>25ms</code> 窗（16KHz 采样下为 400 个采样点）提取一帧（如 39 维 MFCC 或 80 维 Filter Bank 特征），<strong>1 秒语音 = 100 个向量帧</strong>。</li>
+          </ul>
+        </div>
+
+        <div class="callout callout-exam">
+          <div class="callout-title">📌 序列任务的三种输出形态（对应课件 P11） <span class="tag-badge tag-exam">基础分类</span></div>
+          <ul>
+            <li><strong>N → N（等长映射）</strong>：每个输入向量输出一个标签（如词性标注、<span class="term" data-term="slot-filling">Slot Filling 槽位填充</span>）。</li>
+            <li><strong>N → 1（Many-to-One）</strong>：整段序列只输出一个综合标签（如电影评论情感分析）。</li>
+            <li><strong>N → N'（Many-to-Many / Seq2Seq）</strong>：输入和输出长度不同，甚至由模型自己决定输出长度（如语音识别、机器翻译）。</li>
+          </ul>
+        </div>
+
+        <p>
+          让我们看订票对话系统中的经典案例——<strong>Slot Filling（槽位填充，P12–P14）</strong>：
+          当用户说 <code>arrive Guangzhou on November 2nd</code> 时，<code>Guangzhou</code> 是<strong>目的地（dest）</strong>；而当用户说 <code>leave Guangzhou on November 2nd</code> 时，完全相同的输入词 <code>Guangzhou</code> 却变成了<strong>出发地（place of departure）</strong>！
+        </p>
+        <p>
+          <strong>普通前馈全连接网络（FCN）的致命硬伤</strong>：FCN 是一个无记忆的静态映射函数 $y = f(x)$——只要当前输入向量都是 <code>Guangzhou</code>，无论前面出现过 <code>arrive</code> 还是 <code>leave</code>，FCN 输出的概率分布必然一模一样！结论不言而喻：<strong>Neural network needs memory!（神经网络必须拥有记忆！）</strong>
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap04/slide14_slot_filling_memory.png" alt="课件 P14 Slot Filling 与 FCN 无记忆困境" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P14</span>
+            <strong>槽位填充为何倒逼 RNN 诞生（点击放大）</strong>：同样输入 <code>Guangzhou</code>，前词是 <code>arrive</code> 时应判为 <code>dest</code>，前词是 <code>leave</code> 时应判为 <code>place of departure</code>。无记忆的 FCN 无法区分两者，必须让网络记住历史上下文。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: RNN Core Mechanics & Variants (P15-P23)
+             ================================================================ -->
+        <h2 id="sec-rnn" data-toc="4.2 RNN 原理、手算与变体"><span class="sec-num">4.2</span> 循环神经网络（RNN）：时间展开、参数共享与经典变体（对应 P15–P23）</h2>
+
+        <p>
+          <span class="term" data-term="rnn">Recurrent Neural Network（RNN）</span> 的设计思想极其优雅：<strong>把隐藏层在上一时间步算出来的输出（<span class="term" data-term="hidden-state">Hidden State / Memory</span>）存进记忆盒，并在下一时间步当作额外输入一起喂回隐藏层！</strong>
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap04/slide20_rnn_unrolled.png" alt="课件 P20 RNN 按时间展开处理槽位填充" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P20</span>
+            <strong>RNN 按时间步展开（Unrolling）</strong>：第 1 步输入 <code>arrive</code> ($x^1$)，隐藏层算出 $a^1$ 并存入记忆；第 2 步输入 <code>Guangzhou</code> ($x^2$) 时同时读取 $a^1$，所以能准确判定它是 <code>dest</code>！<strong>核心考点（红字）</strong>：整条时间链上<strong>重复使用的是同一个网络（参数完全共享）</strong>，不是三个独立网络！
+          </div>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">📐 核心公式 1：标准 RNN（Elman）前向传播方程（对应课件 P16–P23）</span>
+            <span class="tag-badge tag-exam">必考基础</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：当前隐藏状态 = 激活函数（权重 × 当前新输入 + 循环权重 × 上一步记忆 + 偏置）；当前输出 = 输出权重 × 当前隐藏状态。
+          </div>
+          <div class="formula-math">
+            $$\mathbf{a}^t = \sigma\!\left(W^i \mathbf{x}^t + W^h \mathbf{a}^{t-1} + \mathbf{b}_h\right), \qquad \mathbf{y}^t = \text{softmax}\!\left(W^o \mathbf{a}^t + \mathbf{b}_o\right)$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$\mathbf{x}^t$</strong>：第 $t$ 时刻的输入向量</div>
+            <div class="symbol-item"><strong>$\mathbf{a}^{t-1}, \mathbf{a}^t$</strong>：上一时刻 / 当前时刻的隐藏状态（初始 $\mathbf{a}^0 = \mathbf{0}$）</div>
+            <div class="symbol-item"><strong>$W^i, W^h, W^o$</strong>：<strong>所有时间步共享</strong>的输入、循环、输出权重矩阵</div>
+            <div class="symbol-item"><strong>顺序敏感性</strong>：打乱输入顺序会导致中间记忆轨迹全变，输出必然改变</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：课件 P17–P19 原题手算演练（权重全为 1、无偏置、线性激活）</summary>
+            <div class="worked-body">
+              <p>假设隐藏层有 2 个神经元、输出层有 2 个神经元，<strong>所有连接权重全为 1、无偏置、线性激活</strong>，初始记忆 $\mathbf{a}^0 = [0, 0]^T$。输入序列为 $\mathbf{x}^1 = [1, 1]^T,\ \mathbf{x}^2 = [1, 1]^T,\ \mathbf{x}^3 = [2, 2]^T$：</p>
+              <ol>
+                <li><strong>$t = 1$（输入 $[1, 1]$，记忆 $[0, 0]$）</strong>：
+                  每个隐藏神经元把 4 条入边相加：$1+1+0+0 = \mathbf{2}$，故 $\mathbf{a}^1 = [2, 2]^T$；
+                  每个输出神经元把隐藏层 2 路相加：$2+2 = \mathbf{4}$，故 $\mathbf{y}^1 = \mathbf{[4, 4]^T}$。
+                </li>
+                <li><strong>$t = 2$（输入 $[1, 1]$，记忆 $\mathbf{a}^1 = [2, 2]$）</strong>：
+                  隐藏层：$1+1+2+2 = \mathbf{6}$，故 $\mathbf{a}^2 = [6, 6]^T$；
+                  输出层：$6+6 = \mathbf{12}$，故 $\mathbf{y}^2 = \mathbf{[12, 12]^T}$。
+                </li>
+                <li><strong>$t = 3$（输入 $[2, 2]$，记忆 $\mathbf{a}^2 = [6, 6]$）</strong>：
+                  隐藏层：$2+2+6+6 = \mathbf{16}$，故 $\mathbf{a}^3 = [16, 16]^T$；
+                  输出层：$16+16 = \mathbf{32}$，故 $\mathbf{y}^3 = \mathbf{[32, 32]^T}$。
+                </li>
+              </ol>
+              <p style="margin:0;color:var(--teal);"><strong>关键结论（P19）</strong>：虽然 $t=1$ 和 $t=2$ 的输入完全相同都是 $[1,1]$，但因为记忆变了，输出从 $[4,4]$ 变成了 $[12,12]$；如果把 $[2,2]$ 调到第 1 步，最终输出会彻底改变！</p>
+            </div>
+          </details>
+        </div>
+
+        <h3>4.2.1 三种经典 RNN 架构变体（P21–P23）</h3>
+        <ul>
+          <li><strong>Deep RNN（深层循环网络，P21）</strong>：在垂直方向堆叠多层隐藏层，每一层都有自己的横向记忆传递，提升抽象特征提取能力。</li>
+          <li><strong><span class="term" data-term="bidirectional-rnn">Bidirectional RNN（双向 RNN，P22）</span></strong>：同时训练一个<strong>从左到右</strong>和一个<strong>从右到左</strong>的 RNN，每个时刻把正向和反向两个隐藏状态拼接送给输出层 $y^t$。优势：读每个词时能<strong>同时看到完整上文和下文</strong>（适合整句已知的标注/分类任务，但不适合实时流式生成）。</li>
+          <li><strong><span class="term" data-term="elman-jordan">Elman Network vs Jordan Network（P23 必考辨析）</span></strong>：
+            <ul>
+              <li><strong>Elman 网络（主流默认）</strong>：把上一时刻的<strong>隐藏层输出</strong>通过 $W^h$ 传给下一时刻隐藏层。</li>
+              <li><strong>Jordan 网络</strong>：把上一时刻的<strong>最终网络输出 $y^t$</strong> 通过 $W^h$ 传回下一时刻隐藏层。因为 $y^t$ 直接受监督目标约束，记忆物理含义明确，但表征自由度通常不如 Elman 的高维隐状态。</li>
+            </ul>
+          </li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap04/slide23_elman_jordan.png" alt="课件 P23 Elman Network 与 Jordan Network 对比" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P23</span>
+            <strong>Elman vs Jordan 一眼看穿区别</strong>：左图 Elman 的蓝色循环箭头 $W^h$ 从<strong>绿色隐藏层</strong>连到下一个绿色隐藏层；右图 Jordan 的蓝色箭头 $W^h$ 是从<strong>橙色输出层 $y^t$</strong> 斜拉回下一个绿色隐藏层！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: Why RNN is Hard to Train (P24-P27)
+             ================================================================ -->
+        <h2 id="sec-gradient" data-toc="4.3 梯度消失/爆炸与梯度裁剪"><span class="sec-num">4.3</span> RNN 为什么极难训练？$w^{999}$ 揭示的悬崖与平原（对应 P24–P27）</h2>
+
+        <p class="deep-only">
+          理论看起来很完美，但把 RNN 丢进真实的语言模型训练时，研究者发现它的 Loss 曲线经常像过山车一样剧烈抖动甚至直接飙到 <code>NaN</code>（P24，“Lucky sometimes”）。到底发生了什么？
+        </p>
+
+        <p>
+          Razvan Pascanu (ICML 2013) 揭示了真相：<strong>RNN 的误差曲面（Error Surface）极其崎岖——要么平坦如死水（梯度极小），要么陡峭如悬崖（梯度极大）！</strong>当参数从平坦区域慢慢走到悬崖边，突然撞上巨大梯度乘以学习率，参数就会像一架飞机一样一步“飞出天际”！
+        </p>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap04/slide25_error_surface_clipping.png" alt="课件 P25 崎岖误差曲面与梯度裁剪" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P25</span>
+              <strong>悬崖曲面与 Gradient Clipping</strong>：实线箭头撞上陡峭崖壁后直接“飞走”；虚线加上<span class="term" data-term="gradient-clipping">梯度裁剪（Gradient Clipping）</span>——强行给梯度范数封顶后，参数稳稳落在谷底绿点！
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap04/slide27_gradient_vanish_explode.png" alt="课件 P27 w^999 梯度爆炸与消失原理" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P27</span>
+              <strong>震撼的 $w^{999}$ 数值论证（必考！）</strong>：输入序列 $[1, 0, 0, \dots, 0]$ 走 1000 步，$y^{1000} = w^{999}$。权重仅从 $1$ 涨到 $1.01$，输出就暴增至 <strong>$\approx 20000$</strong>（梯度爆炸，逼你调小学习率）；而从 $1$ 跌到 $0.99$，输出瞬间塌缩为 <strong>$\approx 0$</strong>（梯度消失，逼你调大学习率）！学习率左右为难！
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 前置补课：为什么说 <span class="term" data-term="bptt">BPTT（随时间反向传播）</span> 必然导致连乘？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+          <p>
+            把长度 $T=1000$ 的 RNN 按时间展开，本质上等价于一个 <strong>1000 层的超深网络，而且这 1000 层用的全都是同一个权重矩阵 $W^h$</strong>。反向传播求梯度 $\frac{\partial L}{\partial W^h}$ 时，链式法则必须把 $W^h$ 连续乘上几百次（对应 $(W^h)^{T-1}$）。因此只要特征值略大于 1 就指数级<span class="term" data-term="gradient-vanishing-exploding">梯度爆炸</span>，略小于 1（加上 Sigmoid 导数最大仅 0.25）就指数级<strong>梯度消失</strong>——远距离早期输入对最终损失的梯度彻底归零，网络完全学不到长距离依赖！
+          </p>
+        </div>
+
+        <!-- 互动实验 1：RNN 时间展开与 w^(T-1) 衰减/爆炸 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：RNN 序列顺序敏感性 &amp; $w^{T-1}$ 梯度悬崖实时模拟器</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            支持双模式切换：① <strong>课件 P17–P19 顺序敏感步进</strong>（亲手调换输入顺序看输出如何剧变）；② <strong>课件 P26–P27 权重 $w^{T-1}$ 爆炸/消失探测仪</strong>（拖动 $w$ 在 $0.99 \leftrightarrow 1.01$ 之间微调，亲眼目睹悬崖和平原！）。
+          </div>
+          <div id="lab-rnn-unroll"></div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: LSTM & GRU (P28-P44)
+             ================================================================ -->
+        <h2 id="sec-lstm" data-toc="4.4 LSTM 三门控机制与 GRU"><span class="sec-num">4.4</span> 长短期记忆网络（LSTM）与 GRU：用“加法高速公路”攻克梯度消失（对应 P28–P44）</h2>
+
+        <div class="deep-only">
+          <div class="callout callout-intuition">
+            <div class="callout-title">💡 大白话直觉：读一条超长网购差评/好评（对应课件 P29）</div>
+            <p>
+              “这个笔记本<strong>非常棒</strong>，纸很厚，料很足……更加好的是不但便宜还做工优良，我上次在别家买的笔记本裁纸都裁不好，还会割伤手……”
+              人脑读这段话绝不会把每个字都傻傻覆写进记忆，而是天然具备<strong>三大门控本能</strong>：
+            </p>
+            <ol>
+              <li><strong>选择性写入（输入门）</strong>：只把关键词（“非常棒”“做工优良”）写进长期记忆，废话直接过滤。</li>
+              <li><strong>选择性遗忘（遗忘门）</strong>：看到转折词“上次在别家买的”时，适时切换或清空旧记忆，防止干扰。</li>
+              <li><strong>选择性读取（输出门）</strong>：需要输出情感判断时，再把记忆库里的关键信息拿出来辅助决策。</li>
+            </ol>
+          </div>
+        </div>
+
+        <h3>4.4.1 LSTM 神经元内部构造与核心方程（P30–P31, P39–P43）</h3>
+        <p>
+          <span class="term" data-term="lstm">Long Short-Term Memory（LSTM）</span> 的做法干脆利落：把普通 RNN 里的神经元直接替换成带有 <strong>1 个<span class="term" data-term="cell-state">记忆细胞（Memory Cell $c$）</span> + 3 个<span class="term" data-term="forget-input-output-gate">门控阀门（Input / Forget / Output Gate）</span></strong> 的特殊神经元！
+        </p>
+        <p>
+          每个 LSTM 单元有 <strong>4 个输入</strong>（1 个数据主输入 $z$ + 3 个门控控制信号 $z_i, z_f, z_o$）和 <strong>1 个输出</strong> $a$——因此同样隐藏层宽度下，<strong>LSTM 的参数量恰好是普通 RNN 的 4 倍（P40 必考选择题！）</strong>。
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap04/slide31_lstm_cell_math.png" alt="课件 P31 LSTM 内部门控数学公式图解" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P31</span>
+            <strong>LSTM 核心数学结构图（期末必背！）</strong>：三个门控信号 $z_i, z_f, z_o$ 均经过 <strong>Sigmoid 函数 $f(\cdot) \in (0, 1)$</strong> 模拟阀门开合（接近 1 = 打开放行，接近 0 = 关闭阻断）；核心更新采用<strong>加法</strong>：$c' = g(z)f(z_i) + c f(z_f)$。
+          </div>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 2：LSTM 单个记忆单元更新方程（对应课件 P31）</span>
+            <span class="tag-badge tag-exam">必考计算</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：<strong>新记忆 = 新信息 × 输入门开关 + 旧记忆 × 遗忘门开关</strong>；<strong>最终输出 = 激活(新记忆) × 输出门开关</strong>。
+          </div>
+          <div class="formula-math">
+            $$c' = g(z)\, f(z_i) + c\, f(z_f)$$
+            $$a = h(c')\, f(z_o)$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$z, g(z)$</strong>：主输入信号及其激活（通常 $g = \tanh$）</div>
+            <div class="symbol-item"><strong>$f(z_i) \in (0,1)$</strong>：<strong>输入门</strong>（Input Gate），控制新信息写入比例</div>
+            <div class="symbol-item"><strong>$f(z_f) \in (0,1)$</strong>：<strong>遗忘门</strong>（Forget Gate），控制旧记忆 $c$ 保留比例（注意：$f(z_f)=1$ 是<strong>保留</strong>，$0$ 才是清空！）</div>
+            <div class="symbol-item"><strong>$f(z_o) \in (0,1)$</strong>：<strong>输出门</strong>（Output Gate），控制 $h(c')$ 是否对外输出</div>
+          </div>
+
+          <div class="callout callout-warn" style="margin:12px 0 0;">
+            <div class="callout-title">⚠️ 超高频易混概念：遗忘门 $f(z_f) = 1$ 到底是“彻底忘掉”还是“完全记住”？</div>
+            <p style="font-size:0.88rem;margin:0;">
+              看公式 $c' = g(z)f(z_i) + c \cdot f(z_f)$！旧记忆 $c$ 直接<strong>乘以 $f(z_f)$</strong>：所以 <strong>$f(z_f) \approx 1$（遗忘门打开）= 完整保留旧记忆</strong>，<strong>$f(z_f) \approx 0$（遗忘门关闭）= 彻底清空/遗忘旧记忆</strong>！考试千万别被中文“遗忘”二字绕反了！
+            </p>
+          </div>
+        </div>
+
+        <!-- 互动实验 2：LSTM 三门模拟器 + 课件 P32-P38 5步算例 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：LSTM 三门控交互实验室 &amp; 课件 P32–P38 记忆寄存器 5 步推演</div>
+            <span class="figure-badge badge-lab">必考算例</span>
+          </div>
+          <div class="lab-desc">
+            ① <strong>自由调门沙盒</strong>：实时拖动输入门、遗忘门、输出门滑块，观察细胞状态 $c_t$ 与输出 $a_t$ 瞬间变化；② <strong>100% 还原课件 P32–P38 算例</strong>（$x_2=1$ 累加存入、$x_3=1$ 读取输出、$x_2=-1$ 清零记忆），一步步看懂 Sigmoid 权重如何实现可编程寄存器！
+          </div>
+          <div id="lab-lstm-gates"></div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap04/slide43_lstm_unrolled.png" alt="课件 P43 向量化 LSTM 多时间步展开" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P43</span>
+            <strong>真实工程中的向量化 LSTM 展开图</strong>：输入包含当前词向量 $x^t$、上一时刻隐藏输出 $h^{t-1}$ 以及（Peephole 连接中的）上一时刻细胞状态 $c^{t-1}$；经 4 套权重矩阵分别算出 $z^f, z^i, z, z^o$，同时向下一步传递<strong>长期慢变记忆 $c^t$</strong> 与<strong>短期活跃隐藏态 $h^t$</strong>。
+          </div>
+        </div>
+
+        <h3>4.4.2 终极考点：为什么 LSTM 能治好梯度消失？（以及 GRU 对比，对应 P44）</h3>
+
+        <!-- 自绘高清 SVG：RNN 乘法陷阱 vs LSTM 加法高速公路 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 265" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="a4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+                <marker id="a4g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+                </marker>
+                <marker id="a4r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+                </marker>
+              </defs>
+
+              <!-- Top Panel: Vanilla RNN -->
+              <rect x="14" y="14" width="792" height="106" rx="12" fill="var(--bg-elevated)" stroke="var(--rose-border)" stroke-width="1.5"/>
+              <text x="32" y="38" font-size="13" font-weight="800" fill="#e11d48">❌ 普通 RNN：每步覆盖重写（乘法连乘陷阱）</text>
+              <rect x="36" y="56" width="88" height="38" rx="8" fill="#fff1f2" stroke="#e11d48"/>
+              <text x="80" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#9f1239">h¹</text>
+              <line x1="124" y1="75" x2="210" y2="75" stroke="#e11d48" stroke-width="2" marker-end="url(#a4r)"/>
+              <text x="167" y="67" text-anchor="middle" font-size="11" font-weight="700" fill="#e11d48">× Wʰ · σ'</text>
+
+              <rect x="214" y="56" width="88" height="38" rx="8" fill="#fff1f2" stroke="#e11d48"/>
+              <text x="258" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#9f1239">h²</text>
+              <line x1="302" y1="75" x2="388" y2="75" stroke="#e11d48" stroke-width="2" marker-end="url(#a4r)"/>
+              <text x="345" y="67" text-anchor="middle" font-size="11" font-weight="700" fill="#e11d48">× Wʰ · σ'</text>
+
+              <rect x="392" y="56" width="88" height="38" rx="8" fill="#fff1f2" stroke="#e11d48"/>
+              <text x="436" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#9f1239">… hᵀ</text>
+
+              <rect x="506" y="48" width="280" height="58" rx="8" fill="#fff1f2" stroke="#fecdd3"/>
+              <text x="646" y="70" text-anchor="middle" font-size="12" font-weight="800" fill="#9f1239">梯度反传 ∝ (Wʰ · σ')ᵀ⁻¹</text>
+              <text x="646" y="92" text-anchor="middle" font-size="11" fill="#be123c">|w|&lt;1 迅速归零（消失），|w|&gt;1 瞬间爆炸</text>
+
+              <!-- Bottom Panel: LSTM -->
+              <rect x="14" y="134" width="792" height="118" rx="12" fill="var(--bg-elevated)" stroke="var(--teal-border)" stroke-width="1.5"/>
+              <text x="32" y="158" font-size="13" font-weight="800" fill="#0d9488">✅ LSTM 细胞状态 cᵗ：加法直通高速公路（类似 ResNet 残差）</text>
+
+              <rect x="36" y="180" width="76" height="38" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6"/>
+              <text x="74" y="203" text-anchor="middle" font-size="12.5" font-weight="800" fill="#115e59">cᵗ⁻¹</text>
+
+              <line x1="112" y1="199" x2="176" y2="199" stroke="#0d9488" stroke-width="2.5" marker-end="url(#a4g)"/>
+              <circle cx="194" cy="199" r="16" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.8"/>
+              <text x="194" y="204" text-anchor="middle" font-size="14" font-weight="800" fill="#115e59">×</text>
+              <text x="194" y="232" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f766e">遗忘门 f_f ≈ 1</text>
+
+              <line x1="210" y1="199" x2="294" y2="199" stroke="#0d9488" stroke-width="2.5" marker-end="url(#a4g)"/>
+              <circle cx="312" cy="199" r="16" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+              <text x="312" y="205" text-anchor="middle" font-size="16" font-weight="900" fill="#92400e">+</text>
+              <text x="312" y="232" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">+ 新输入 g(z)f_i</text>
+
+              <line x1="328" y1="199" x2="394" y2="199" stroke="#0d9488" stroke-width="2.5" marker-end="url(#a4g)"/>
+              <rect x="398" y="180" width="76" height="38" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6"/>
+              <text x="436" y="203" text-anchor="middle" font-size="12.5" font-weight="800" fill="#115e59">cᵗ</text>
+
+              <rect x="506" y="170" width="280" height="68" rx="8" fill="#f0fdfa" stroke="#99f6e4"/>
+              <text x="646" y="191" text-anchor="middle" font-size="12" font-weight="800" fill="#115e59">∂cᵗ / ∂cᵗ⁻¹ ≈ f(z_f) ≈ 1（加法不断流）</text>
+              <text x="646" y="210" text-anchor="middle" font-size="11" fill="#0f766e">只要遗忘门打开，梯度直通无衰减！</text>
+              <text x="646" y="228" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">注：LSTM 治梯度消失，爆炸仍靠 Clipping！</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘原理图</span>
+            <strong>普通 RNN vs LSTM 梯度传播本质对比（对应课件 P44）</strong>：把“覆盖式乘法”改成“累积式加法”后，细胞状态 $c^t$ 就像一条直通高速公路，只要遗忘门打开（$f(z_f)\approx 1$），历史信息的影响永远不会衰减消失。
+          </div>
+        </div>
+
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🔥 课件 P44 两大高频考点（必背！） <span class="tag-badge tag-exam">简答原题级</span></div>
+          <ol>
+            <li><strong>为什么 LSTM 能缓解梯度消失，但不能自动解决梯度爆炸？</strong>
+              <ul>
+                <li>因为 LSTM 中记忆细胞与新输入采用<strong>相加（Add）</strong>方式更新：$c^t = c^{t-1} f(z_f) + g(z)f(z_i)$。只要遗忘门打开（$f(z_f) \approx 1$），历史信息对细胞状态的影响不会随时间步衰减，梯度可以沿加法通道顺畅回传，因此<strong>有效解决梯度消失</strong>。</li>
+                <li>但如果门控或隐藏层权重过大，梯度范数依然可能累积爆炸，因此<strong>梯度爆炸仍需配合 Gradient Clipping（梯度裁剪）</strong>来控制！</li>
+              </ul>
+            </li>
+            <li><strong><span class="term" data-term="gru">GRU（Gated Recurrent Unit，Cho et al., EMNLP 2014）</span> 是什么？</strong>
+              <ul>
+                <li>LSTM 的轻量简化版：把细胞状态 $c^t$ 和隐藏状态 $h^t$ 合并，并将 3 个门精简为 <strong>2 个门（更新门与重置门）</strong>——把输入门与遗忘门联动（“忘掉多少旧的，就补进多少新的”），参数量仅为普通 RNN 的 <strong>3 倍</strong>，训练更快、更不易过拟合，在许多任务上效果媲美 LSTM。</li>
+              </ul>
+            </li>
+          </ol>
+        </div>
+
+        <!-- 三种循环单元对比表 -->
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>对比维度</th>
+                <th>标准 RNN（Elman）</th>
+                <th>LSTM</th>
+                <th>GRU</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>记忆状态数量</strong></td>
+                <td>1 个（隐藏态 $h^t$）</td>
+                <td>2 个（长期细胞态 $c^t$ + 短期隐藏态 $h^t$）</td>
+                <td>1 个（合并态 $h^t$）</td>
+              </tr>
+              <tr>
+                <td><strong>门控数量</strong></td>
+                <td>0 个（无门控）</td>
+                <td>3 个（输入门、遗忘门、输出门）</td>
+                <td>2 个（更新门、重置门）</td>
+              </tr>
+              <tr>
+                <td><strong>相对参数量</strong></td>
+                <td>$1\times$</td>
+                <td><strong>$4\times$</strong>（4 套输入映射）</td>
+                <td><strong>$3\times$</strong>（更轻量）</td>
+              </tr>
+              <tr>
+                <td><strong>长距离依赖能力</strong></td>
+                <td>差（严重梯度消失）</td>
+                <td>强（加法记忆高速公路）</td>
+                <td>强（性能常与 LSTM 接近）</td>
+              </tr>
+              <tr>
+                <td><strong>共同局限（衔接 Chap 5）</strong></td>
+                <td colspan="3" style="text-align:center;"><strong>全部必须按时间步串行计算（无法并行加速）</strong>，且超长序列仍有信息瓶颈 → 催生下一章的 Self-Attention &amp; Transformer！</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: More Applications - Many-to-One, CTC, Seq2Seq (P45-P55)
+             ================================================================ -->
+        <h2 id="sec-apps" data-toc="4.5 序列应用：情感分析、CTC 与 Seq2Seq"><span class="sec-num">4.5</span> RNN/LSTM 的全能应用版图：情感分析、CTC 与 Seq2Seq（对应 P45–P55）</h2>
+
+        <h3>4.5.1 Many-to-One：情感分析（Sentiment Analysis，P47）</h3>
+        <p>
+          输入一整条影评序列（如 <code>我 觉 得 太 糟 了</code>），不需要每个字都输出标签，只需把<strong>最后一个时间步的隐藏状态</strong>（它已经压缩了全句语义）送进分类器，即可输出五级情感（超正向 / 正向 / 普通 / 负向 / 超负向）。
+        </p>
+
+        <h3>4.5.2 Many-to-Many（输出更短）：语音识别与 CTC（P48–P50）</h3>
+        <p>
+          在语音识别（ASR）中，1 秒语音有 100 帧声学向量，而人只说了两三个字（输出远短于输入）。如果直接让每帧输出一个字（如 <code>好好好棒棒棒棒棒</code>）再把相邻重复字合并成 <code>好棒</code>，会立刻撞上一个致命 Bug：<strong>万一用户本来就要说叠词“好棒棒”或“岁岁平安”怎么办？</strong>一合并就全错成“好棒”“岁平安”了！
+        </p>
+        <p>
+          <span class="term" data-term="ctc">CTC（Connectionist Temporal Classification，Alex Graves, ICML 2006）</span> 用了一个天才级小补丁：<strong>在输出词表里增加一个特殊空符号 $\phi$（null）！</strong>
+        </p>
+        <ul>
+          <li><strong>解码规则（两步走）</strong>：① 先合并相邻相同的非空符号；② 再把所有 $\phi$ 删掉！于是 <code>好 φ φ 棒 φ φ φ φ</code> → <strong>“好棒”</strong>，而 <code>好 φ φ 棒 φ 棒 φ φ</code> → <strong>“好棒棒”</strong>，完美区分叠词！</li>
+          <li><strong>训练诀窍（P50）</strong>：由于语音数据往往只有整句文字标签（“好棒”），没有标出哪一毫秒发了哪个音，CTC 在训练时<strong>把所有能折叠成“好棒”的合法对齐路径全部视为正确</strong>（通过动态规划求和最大化总概率）！</li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap04/slide49_ctc_null.png" alt="课件 P49 CTC 空符号 null 区分叠词" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P49</span>
+            <strong>CTC 引入空符号 $\phi$ 的精妙之处</strong>：左侧用 $\phi$ 隔开或收尾后得到“好棒”；右侧在两个“棒”之间夹入一个 $\phi$，就能稳稳输出叠词“好棒棒”！
+          </div>
+        </div>
+
+        <!-- 互动实验 3：CTC 解码器 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 3：CTC 语音帧折叠去重解码器（还原课件 P48–P50）</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            点击下方 8 个语音帧按钮，在 <code>好</code> / <code>棒</code> / <code>φ</code> 之间自由切换（或点预设对比），实时观察「步骤① 合并相邻重复 → 步骤② 删除空符号 φ → 最终文字」的变化！
+          </div>
+          <div id="lab-ctc-decoder"></div>
+        </div>
+
+        <h3>4.5.3 Many-to-Many（任意长度）：Seq2Seq 机器翻译（P51–P55）</h3>
+        <p>
+          如果输入和输出序列长度完全不确定（例如英文 <code>machine learning</code> 只有 2 个词，翻译成中文 <code>机器学习</code> 是 4 个字），就需要经典的 <span class="term" data-term="seq2seq">Sequence-to-Sequence（Seq2Seq）</span> 架构（Sutskever NIPS'14, Bahdanau arXiv'15）：
+        </p>
+        <ol>
+          <li><strong>编码阶段（Encoder）</strong>：RNN 读完整个源句 <code>machine learning</code>，把最后一个隐藏状态作为包含全句信息的“语义浓缩向量”。</li>
+          <li><strong>解码阶段（Decoder）</strong>：从该浓缩向量出发，自回归地逐字吐出 <code>机 → 器 → 学 → 习</code>（每一步把上一步输出的字喂回下一步作为输入）。</li>
+          <li><strong>如何自动停下来？（P52 必考点）</strong>：在词表里加入一个特殊结束符号 <strong><code>===</code>（断 / <code>&lt;EOS&gt;</code>）</strong>，一旦模型输出 <code>===</code> 就立刻终止生成！</li>
+        </ol>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap04/slide52_seq2seq_mt.png" alt="课件 P52 Seq2Seq 机器翻译与停止符 ===" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P52</span>
+            <strong>RNN Seq2Seq 机器翻译全流程</strong>：读入 <code>machine</code>、<code>learning</code> 后，逐字解码输出 <code>机、器、学、习</code>，直至输出终止符 <code>===</code>（断）。注：课件 P53 还强调<strong>词序决定语义</strong>——<code>white blood cells destroying an infection</code>（正向）与 <code>an infection destroying white blood cells</code>（负向）用词完全一样但词序相反、含义截然相反；P54–P55 则展示了用层级 Seq2Seq 自编码器将整篇段落压缩为文档向量。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 6: 互动自测题与期末高频题 (10 题)
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="4.6 互动自测与期末高频题"><span class="sec-num">4.6</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 在 Slot Filling（槽位填充）任务中，普通全连接网络（FCN）无法区分 <code>arrive Guangzhou</code> 和 <code>leave Guangzhou</code> 中的 <code>Guangzhou</code>，最根本的原因是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. FCN 的参数量比 RNN 少得多</button>
+              <button class="quiz-opt" data-val="B">B. FCN 无法接受 Word Embedding 作为输入</button>
+              <button class="quiz-opt" data-val="C">C. FCN 没有记忆（Memory），相同当前输入必然映射到完全相同的输出分布</button>
+              <button class="quiz-opt" data-val="D">D. FCN 不能使用 Softmax 激活函数</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P13–P14！FCN 是无状态静态映射，只看当前词 <code>Guangzhou</code> 而记不住前面的动词 <code>arrive/leave</code>，因此需要引入带记忆的 RNN。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 关于 Elman Network 与 Jordan Network 的核心区别（课件 P23），下列说法正确的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. Elman 网络是双向的，Jordan 网络是单向的</button>
+              <button class="quiz-opt" data-val="B">B. Elman 将上一时刻的隐藏层输出存入记忆，Jordan 将上一时刻的最终网络输出 $y^t$ 存入记忆</button>
+              <button class="quiz-opt" data-val="C">C. Jordan 网络的参数量是 Elman 网络的 4 倍</button>
+              <button class="quiz-opt" data-val="D">D. Elman 网络使用加法更新记忆，完全不会发生梯度消失</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P23！记住图示位置：Elman 是“隐藏层 → 隐藏层”，Jordan 是“输出层 $y^t$ → 隐藏层”。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 在相同隐藏层神经元数量下，如果把标准 RNN 的每个普通神经元直接替换成 LSTM 单元（课件 P39–P40），网络参数量大约会变成原来的多少倍？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 不变（1 倍）</button>
+              <button class="quiz-opt" data-val="B">B. 2 倍</button>
+              <button class="quiz-opt" data-val="C">C. 3 倍</button>
+              <button class="quiz-opt" data-val="D">D. 4 倍</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P30 &amp; P40！每个 LSTM 单元需要 4 组独立输入信号（数据主输入 $z$ + 输入门 $z_i$ + 遗忘门 $z_f$ + 输出门 $z_o$），因此参数量约为普通 RNN 的 4 倍（而 GRU 约为 3 倍）。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 在 LSTM 更新公式 $c' = g(z)f(z_i) + c f(z_f)$ 中，若当前时刻需要<strong>清空旧记忆并写入全新信息</strong>，则输入门 $f(z_i)$ 与遗忘门 $f(z_f)$ 应分别接近什么数值？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. $f(z_i) \approx 1,\ f(z_f) \approx 0$</button>
+              <button class="quiz-opt" data-val="B">B. $f(z_i) \approx 1,\ f(z_f) \approx 1$</button>
+              <button class="quiz-opt" data-val="C">C. $f(z_i) \approx 0,\ f(z_f) \approx 1$</button>
+              <button class="quiz-opt" data-val="D">D. $f(z_i) \approx 0,\ f(z_f) \approx 0$</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>高危易错题！写入新信息需要打开输入门 $f(z_i)\approx 1$；清空旧记忆需要让 $c \cdot f(z_f) = 0$，即关闭遗忘门 $f(z_f) \approx 0$！</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 在基于 CTC 的语音识别解码中，若声学模型连续 8 帧输出序列为 <code>好 φ 棒 棒 φ 棒 棒 φ</code>，经过 CTC 规则折叠后最终识别结果是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 好棒</button>
+              <button class="quiz-opt" data-val="B">B. 好棒棒棒棒</button>
+              <button class="quiz-opt" data-val="C">C. 好棒棒</button>
+              <button class="quiz-opt" data-val="D">D. 好好棒棒</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>严格按 CTC 两步法（课件 P49）：① 先合并相邻相同字符 → <code>好 φ 棒 φ 棒 φ</code>；② 再删除所有空符号 $\phi$ → <strong><code>好棒棒</code></strong>！注意不能先删 $\phi$ 再合并，否则叠词会丢失！</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 引入 LSTM 的细胞状态与三大门控之后，循环神经网络就可以同时彻底解决“梯度消失”和“梯度爆炸”两个问题，再也不需要 Gradient Clipping。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>课件 P44 原话明确写着：<code>Can deal with gradient vanishing (not gradient explode)</code>。LSTM 的加法记忆通道主要解决梯度消失，遇到梯度爆炸仍然需要 Gradient Clipping！</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 在标准 RNN 按时间步展开的网络中，虽然展开图画出了 $t=1, 2, \dots, T$ 很多个模块，但所有时间步共享的是同一套权重矩阵参数。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P20 红字核心结论：<code>The same network is used again and again.</code> 这既大幅减少了参数量，也让 RNN 能够处理任意长度的输入序列。</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 请结合课件中的 $w^{999}$ 例子，解释为什么普通 RNN 的误差曲面非常崎岖（梯度消失与梯度爆炸），并说明如何分别应对这两个问题？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>原因分析（权重反复连乘）</strong>：RNN 跨时间步共享循环权重 $w$。当输入序列长达 $T=1000$ 步时，首步信息传播到末步会连乘 $w^{999}$：当 $w=1.01$ 时，$y^{1000}\approx 20000$，微小扰动导致梯度 $\partial L/\partial w$ 呈指数级暴增（形成陡峭悬崖，即<strong>梯度爆炸</strong>）；当 $w=0.99$ 时，$y^{1000}\approx 0$，梯度趋近于零（形成平坦高原，即<strong>梯度消失</strong>）。这使得固定学习率左右为难。</li>
+                  <li><strong>应对梯度爆炸</strong>：采用 <strong>Gradient Clipping（梯度裁剪）</strong>，设定阈值将过大的梯度范数截断，防止参数更新一步飞出悬崖。</li>
+                  <li><strong>应对梯度消失</strong>：采用 <strong>LSTM 或 GRU</strong>，通过“加法”更新记忆细胞 $c' = g(z)f(z_i) + c f(z_f)$，只要遗忘门打开（$f(z_f)\approx 1$），历史信息与梯度便不会随时间衰减。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 计算/推导 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末计算 9</span> 参照课件 P32–P38 的 LSTM 记忆寄存器规则（当 $x_2=1$ 时将 $x_1$ 累加进记忆，$x_2=-1$ 时清空记忆，$x_3=1$ 时输出当前记忆，初始 $c=0$），请依次写出输入序列 $(x_1, x_2, x_3)$ 为 $(5, 1, 0) \to (2, 0, 0) \to (3, 1, 0) \to (9, 0, 1) \to (4, -1, 0) \to (6, 0, 1)$ 对应的记忆状态 $c_t$ 与输出 $y_t$。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开分步解析与标准答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li>$t=1,\ (5, 1, 0)$：$x_2=1$（输入门开、遗忘门开），$x_3=0$（输出门关） $\implies c_1 = 0 + 5 = \mathbf{5},\ y_1 = \mathbf{0}$。</li>
+                  <li>$t=2,\ (2, 0, 0)$：$x_2=0$（输入门关、遗忘门开），$x_3=0$ $\implies c_2 = \mathbf{5},\ y_2 = \mathbf{0}$（忽略 2）。</li>
+                  <li>$t=3,\ (3, 1, 0)$：$x_2=1$（累加 3），$x_3=0$ $\implies c_3 = 5 + 3 = \mathbf{8},\ y_3 = \mathbf{0}$。</li>
+                  <li>$t=4,\ (9, 0, 1)$：$x_2=0$（不写入），$x_3=1$（输出门开） $\implies c_4 = \mathbf{8},\ y_4 = \mathbf{8}$。</li>
+                  <li>$t=5,\ (4, -1, 0)$：$x_2=-1$（遗忘门关，清零记忆），$x_3=0$ $\implies c_5 = \mathbf{0},\ y_5 = \mathbf{0}$。</li>
+                  <li>$t=6,\ (6, 0, 1)$：$x_2=0$，$x_3=1$（输出门开） $\implies c_6 = \mathbf{0},\ y_6 = \mathbf{0}$。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 10</span> 在语音识别（输出短于输入）和机器翻译（输入输出长度任意）中，RNN 分别使用什么机制解决长度不对齐问题？请简述两者的核心思想。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>语音识别（输出严格短于输入）→ CTC（Connectionist Temporal Classification）</strong>：在词表中引入空符号 $\phi$（null），允许网络在帧级输出中插入 $\phi$，解码时先合并相邻重复字符再删除 $\phi$，从而无需帧级对齐标注即可正确识别叠词（如“好棒棒”）；训练时对所有可折叠为目标句子的合法对齐路径求和最大化概率。</li>
+                  <li><strong>机器翻译（输入输出长度无固定约束）→ Seq2Seq（Encoder-Decoder）</strong>：编码器读完整个源句将语义压缩进隐状态向量，解码器从该向量出发自回归逐字生成目标句，并在词表中加入特殊终止符（如 <code>===</code> / <code>&lt;EOS&gt;</code>），让模型自己决定何时停止输出。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap03.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 3 GAN 生成对抗网络</a>
+          <a href="../index.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">🏠 全书脉络总览</a>
+          <a href="chap05.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;border-color:var(--primary);color:var(--primary);">下一章：Chap 5 Attention 与 Transformer →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap04-07-widgets.js"></script>
+</body>
+</html>

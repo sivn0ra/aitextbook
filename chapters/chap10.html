@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chap 10 可解释性、压缩性与安全性 · 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="chap10" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <!-- 章节头部 -->
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">第十章 · 可信 AI 与工程落地三支柱 · 对应原课件 72 页</div>
+          <h1 class="chapter-title">Chap 10：可解释性、可压缩性与安全性</h1>
+          <p class="chapter-subtitle">
+            走出实验室、迈向真实世界部署的三大硬核关卡：① <strong>可解释性</strong>（拆开黑盒排雷：Saliency Map、LIME 与激活最大化）；② <strong>可压缩性</strong>（把巨无霸塞进手机：剪枝/彩票假说、温度蒸馏、量化、深度可分离卷积与动态深度）；③ <strong>安全性</strong>（对抗人类恶意：白盒/黑盒对抗攻击与主被动攻防博弈）。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 38 分钟 · 速通约 10 分钟</span>
+            <span class="meta-chip">🧪 内置 4 个交互实验 + 10 张课件原图批注</span>
+            <span class="meta-chip">🎯 三大模块并重（含 10 道自测题）</span>
+          </div>
+        </section>
+
+        <!-- 考前速通模式横幅 -->
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已自动隐藏长篇类比与背景铺垫，仅保留<strong>三大模块必背定义、核心公式（温度蒸馏、深度可分离卷积参数比、对抗攻击目标）、原图批注与自测题</strong>。
+        </div>
+
+        <!-- 全章考前速通核心总览卡 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（三大支柱必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 局部 vs 全局解释</h4>
+              <p><strong>局部</strong>（为何判成猫）：Saliency Map $|\frac{\partial y_k}{\partial x_n}|$、LIME 局部线性代理；<strong>全局</strong>（猫长啥样）：激活最大化 + 生成器约束 $G(z)$。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. 剪枝与彩票假说</h4>
+              <p>剪枝后微调恢复精度（别一次剪太狠）；<strong>彩票假说</strong>：必须用中奖子网的<strong>原始初始化权重</strong>，重新随机初始化反而不行。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. 知识蒸馏温度 $T$</h4>
+              <p>$y'_i=\frac{\exp(y_i/T)}{\sum \exp(y_j/T)}$；调大 $T$ 软化分布，把“1 像 7”等非目标类<strong>暗知识</strong>暴露给 Student。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. 深度可分离卷积</h4>
+              <p>拆成 Depthwise ($k^2 I$) + Pointwise ($I\cdot O$)；参数降至标准卷积的 <strong>$\frac{1}{O}+\frac{1}{k^2}$</strong>（$3\times 3$ 省近 9 倍！）。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. 对抗攻击核心机制</h4>
+              <p><strong>固定 $\theta$ 调输入 $x'$</strong>；定向攻击 $-C(y',y^{\text{true}})+C(y',y^{\text{false}})$；$L_\infty$ 控单像素极值比 $L_2$ 更隐蔽；代理网络可打穿<strong>黑盒</strong>。</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. 被动 vs 主动防御</h4>
+              <p>正则化/Dropout/集成都防不住！<strong>被动</strong>靠前置平滑滤波/随机化；<strong>主动（对抗训练）</strong>每轮现找漏洞、动态增广补洞。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             PART 1: 可解释性 Explainable ML (Slides P1-P28)
+             ================================================================ -->
+        <h2 id="sec-explain-why" data-toc="10.1 可解释性：局部解释（Saliency / LIME）"><span class="sec-num">10.1</span> 支柱一（上）：可解释性与局部解释（对应 P1–P22）</h2>
+
+        <div class="deep-only">
+          <p>
+            深度神经网络虽然准确率惊人，但经常像一个说不清道不明的<strong>“黑盒（Black Box）”</strong>。在简历筛选（到底看能力还是看性别？）、司法假释（看证据还是看肤色？）、金融拒贷与癌症诊断中，我们不仅要答案，更要<strong>合乎逻辑且公平的理由</strong>（P3）。更重要的是，知道模型错在哪里，我们才能对症下药改进它（P4）。
+          </p>
+          <div class="callout callout-intuition">
+            <div class="callout-title">💡 破除误区：一定要彻底看懂每个神经元的物理意义吗？（P5–P7）</div>
+            <ul>
+              <li><strong>可解释 vs 强大（Interpretable vs. Powerful）</strong>：线性模型一眼看懂权重，但能力太弱；单棵决策树直观，但深度太大或变成“随机森林”后同样难以人工解读。</li>
+              <li><strong>不要因为黑盒就弃用深度学习（削足适履）</strong>：其实<strong>人类大脑本身也是黑盒</strong>，但只要人能给出令人信服的决策理由，我们就会信任他！Explainable ML 的目标是让人<strong>信任决策并定位隐患</strong>，而不是强求把千万个参数全翻译成公式。</li>
+            </ul>
+          </div>
+        </div>
+
+        <p>
+          所有可解释方法分为两大阵营（<span class="term" data-term="local-global-explanation">Local vs. Global Explanation</span>，P2）：
+        </p>
+        <ul>
+          <li><strong>局部解释（Local Explanation）</strong>：针对<strong>某一张具体样本</strong>发问——“为什么你把<strong>这张图</strong>判成猫？”（代表：遮挡测试、<strong>Saliency Map</strong>、<strong>LIME</strong>）。</li>
+          <li><strong>全局解释（Global Explanation）</strong>：针对<strong>整个模型</strong>发问——“在你脑海里，<strong>‘猫’这个概念</strong>到底长什么样？”（代表：<strong>Activation Maximization</strong>）。</li>
+        </ul>
+
+        <h3>10.1.1 遮挡法与 Saliency Map（显著图，P9–P15）</h3>
+        <p>
+          想知道输入对象 $x = \{x_1, \dots, x_n, \dots, x_N\}$（图像像素/区块或文本单词）里哪个组件最重要，最朴素的思路是<strong>“删掉或涂灰它，看预测概率掉得多狠”</strong>（Zeiler &amp; Fergus 灰框遮挡法，但灰框大小非常敏感，P10）。
+        </p>
+        <p>
+          与其一个个笨拙地贴灰框，不如直接用微积分一步求偏导——这就是 <span class="term" data-term="saliency-map">Saliency Map（显著图）</span>：把第 $n$ 个像素微调 $\Delta x$，观察目标类别概率 $y_k$ 的变化率：
+          $$\text{像素 } x_n \text{ 的重要性} = \left|\frac{\Delta y}{\Delta x}\right| \longrightarrow \left|\frac{\partial y_k}{\partial x_n}\right|$$
+          一次反向传播就能算出整张图每个像素的偏导绝对值，越亮的地方说明模型越“死盯着”它做判断！
+        </p>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap10/slide11_saliency_map.png" alt="课件 P11 Saliency Map 原理与热力图" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P11</span>
+              <strong>Saliency Map 核心公式与示例</strong>：偏导数绝对值 $|\partial y_k / \partial x_n|$ 越大的像素越亮，准确高亮出了小狗、猴子与水牛的轮廓。
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap10/slide14_pokemon_saliency.png" alt="课件 P14 宝可梦 Saliency Map 排雷案例" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P14</span>
+              <strong>经典排雷神案（P12–P15 必记！）</strong>：区分宝可梦与数码宝贝的模型测试准确率高达 <strong>98.4%</strong>，但一画 Saliency Map 竟然发现<strong>高亮全在四周背景，精灵本体一片漆黑</strong>！原来宝可梦全是 PNG（透明背景读入后变全黑），数码宝贝多是 JPEG（白底）——模型压根没学会认精灵，是在靠背景颜色作弊！
+            </div>
+          </div>
+        </div>
+
+        <h3>10.1.2 LIME：用简单线性模型在局部“模仿”复杂黑盒（P16–P22）</h3>
+        <p>
+          既然线性模型好解释但全局模仿不了深度网络，那我们退一步——<strong>只在一个待解释样本的“小邻域”里，用线性模型去拟合黑盒的局部切面！</strong>这就是著名的 <span class="term" data-term="lime">LIME（Local Interpretable Model-Agnostic Explanations）</span>，无需知道黑盒内部结构（Model-Agnostic），固定四步走：
+        </p>
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🔥 LIME 图像解释标准四步法（课件 P18–P22 简答必背） <span class="tag-badge tag-exam">高频考点</span></div>
+          <ol>
+            <li><strong>选定样本</strong>：给定一张待解释图片（如“青蛙”），先把图像分割成 $M$ 个语义区域——<span class="term" data-term="superpixel">超像素（Superpixels）</span>。</li>
+            <li><strong>邻域随机采样</strong>：随机删除（涂灰）部分超像素块，送进黑盒模型得到每次预测为“青蛙”的概率（如 0.85、0.52、0.01）。</li>
+            <li><strong>拟合简单线性模型</strong>：用二值向量表示每个超像素是否保留（$x_m = 1$ 保留，$x_m = 0$ 删除），拟合线性代理模型 $y = w_1 x_1 + \dots + w_m x_m + \dots + w_M x_M$。</li>
+            <li><strong>解读线性权重 $w_m$</strong>：
+              <ul>
+                <li>$w_m > 0$（正权重）：该超像素<strong>支持</strong>判定为“青蛙”；</li>
+                <li>$w_m \approx 0$：该超像素与“青蛙”<strong>无关</strong>；</li>
+                <li>$w_m < 0$（负权重）：该超像素<strong>反对</strong>判定为“青蛙”。</li>
+              </ul>
+            </li>
+          </ol>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap10/slide20_lime_superpixels.png" alt="课件 P20 LIME 图像超像素随机采样" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P20</span>
+            <strong>LIME 图像超像素采样示意</strong>：先把青蛙图切成黄色边界标出的超像素，随机删去不同区块送进黑盒打分，进而反推哪些块才是认出青蛙的功臣。
+          </div>
+        </div>
+
+        <!-- 互动实验 1 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：LIME 超像素扰动与“宝可梦黑背景”排雷实验室</div>
+            <span class="figure-badge badge-lab">可点击交互</span>
+          </div>
+          <div class="lab-desc">
+            点击下方超像素块将其涂灰删除（$x_m=0$），观察黑盒预测概率的剧烈变化，再一键拟合 LIME 线性权重 $w_m$！别忘了切到「场景 2」亲手揭穿 98.4% 宝可梦分类器的作弊秘密。
+          </div>
+          <div id="lab-lime-saliency"></div>
+        </div>
+
+        <!-- ================================================================
+             PART 1 (CONT): 全局解释 Global Explanation (Slides P23-P28)
+             ================================================================ -->
+        <h2 id="sec-explain-global" data-toc="10.2 全局解释：激活最大化与生成器约束"><span class="sec-num">10.2</span> 支柱一（下）：全局解释——画出模型脑中的“猫”（对应 P23–P28）</h2>
+
+        <p>
+          想窥探分类器脑海里某个类别 $i$ 的“终极理想画像”，最直接的方法是 <span class="term" data-term="activation-maximization">Activation Maximization（激活最大化）</span>：固定已训练好的分类器参数，把输入图像 $x$ 当成优化变量做梯度上升：
+          $$x^* = \arg\max_x y_i$$
+        </p>
+        <p>
+          <strong>但直接优化会翻车（P24–P25）</strong>：因为高维图像空间里充满人眼看不懂的“高频雪花噪点”也能让 $y_i$ 达到 99.9%，直接求出来的 $x^*$ 根本看不出数字或猫！课件给出了<strong>两级进阶解法</strong>：
+        </p>
+        <ol>
+          <li><strong>手工先验正则化（P26）</strong>：在目标里加上一项“像真实图像”的先验约束 $R(x)$（例如 $L_1$ 稀疏惩罚 $R(x) = -\sum_{i,j}|x_{ij}|$ 让多余背景归零）：
+            $$x^* = \arg\max_x \big(y_i + R(x)\big)$$
+          </li>
+          <li><strong>生成器约束（Constraint from Generator，P27–P28）</strong>：最惊艳的解法！先用真实图片训一个图像生成器 $G$（如 GAN 或 VAE），把低维隐向量 $z$ 映射成逼真图片 $x = G(z)$；然后把 $G$ 接在分类器前面，改为<strong>在隐空间搜索 $z^*$</strong>：
+            $$z^* = \arg\max_z y_i \quad\text{（其中 } x = G(z)\text{）},\qquad \text{最终展示 } x^* = G(z^*)$$
+            因为 $G$ 吐出来的全都是逼真自然图像，彻底杜绝了无意义雪花噪点！
+          </li>
+        </ol>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap10/slide27_generator_constraint.png" alt="课件 P27 生成器约束的激活最大化" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P27</span>
+            <strong>Generator Constraint 架构图</strong>：用预训练生成器 $G$ 把优化空间从高维像素 $x$ 约束到低维流形隐码 $z$，让全局解释既能最大化分类分数 $y_i$，又保证画面清晰逼真。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             PART 2: 可压缩性 Network Compression (Slides P29-P47)
+             ================================================================ -->
+        <h2 id="sec-compression" data-toc="10.3 可压缩性：五大模型瘦身技术"><span class="sec-num">10.3</span> 支柱二：可压缩性——把大模型塞进手机的五大绝招（对应 P29–P47）</h2>
+
+        <p>
+          要把庞大的深度网络部署到手机、IoT 等资源受限设备上，课件系统梳理了软件算法层的<strong>五大模型压缩方向</strong>：<strong>网络剪枝、知识蒸馏、参数量化、轻量化架构设计、动态计算</strong>。
+        </p>
+
+        <h3>10.3.1 招式①：Network Pruning（网络剪枝）与彩票假说（P30–P34）</h3>
+        <p>
+          深度网络通常严重<strong>过参数化（Over-parameterized）</strong>，存在大量冗余权重或神经元。<span class="term" data-term="network-pruning">网络剪枝</span>采用<strong>渐进循环流程</strong>：<code>预训练大模型 → 评估重要性 → 移除不重要部分 → Fine-tune 恢复精度 → 够小了吗？（不够则循环）</code>。
+        </p>
+        <ul>
+          <li><strong>重要性指标（P31）</strong>：权重重要性看 $L_1 / L_2$ 范数大小；神经元重要性看它在数据集上输出非零的次数。<strong>切忌一次剪太多</strong>，否则精度崩塌后 Fine-tune 也救不回来！</li>
+          <li><strong>实战加速陷阱（P32）</strong>：只剪零散权重（Weight Pruning）会让权重矩阵变得坑坑洼洼不规则，GPU 难以真正加速；而<strong>剪掉整个神经元（Neuron Pruning）</strong>能保持矩阵规整，实现真加速！</li>
+          <li><strong>为什么不直接从头训一个小模型？——<span class="term" data-term="lottery-ticket">彩票假说（Lottery Ticket Hypothesis，P33–P34）</span></strong>：
+            小网络从头训很难优化收敛；而训练一个大网络就像<strong>同时买下海量张彩票（大量随机初始化的子网络）</strong>，剪枝帮你把那张“中了头奖的幸运子网”筛了出来！实验发现：把剪完后的小结构<strong>保留最初的原始初始化权重（Original init）</strong>重新训练，效果极佳；但如果把它<strong>重新随机初始化（Random init again）</strong>再训，效果就会大幅下滑！
+          </li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap10/slide34_lottery_ticket.png" alt="课件 P34 Lottery Ticket Hypothesis 彩票假说" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P34</span>
+            <strong>彩票假说经典图解</strong>：剪枝得到的稀疏子网络结构，<strong>复用最初的红线初始化权重 ✅</strong> 能重新训出高精度，而<strong>换成新的绿线随机初始化 ❌</strong> 则难以收敛——证明“幸运的初始化”和“子网结构”缺一不可！
+          </div>
+        </div>
+
+        <h3>10.3.2 招式②：Knowledge Distillation（知识蒸馏）与温度 Softmax（P35–P36）</h3>
+        <p>
+          <span class="term" data-term="knowledge-distillation">知识蒸馏</span>采用“名师带徒弟”策略：先训好一个庞大的 <strong>Teacher Net</strong>（甚至是多个大模型的集成），再让小巧的 <strong>Student Net</strong> 最小化交叉熵，去拟合 Teacher 输出的软概率分布。为什么不直接学 0/1 硬标签？因为 Teacher 的软分布里藏着宝贵的<strong>类间相似性“暗知识”</strong>——例如给一张手写“1”，Teacher 给出 <code>"1": 0.7, "7": 0.2, "9": 0.1</code>，等于在教学生：“1 长得有点像 7，不太像 8”！
+        </p>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：知识蒸馏中的温度 Softmax（对应课件 P36）</span>
+            <span class="tag-badge tag-exam">必考计算</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：标准 Softmax 指数增长太猛，容易把最高分拉到 1.0、把其他类全压死成 0，导致“暗知识”消失！引入 <span class="term" data-term="temperature-softmax">温度 Softmax（Temperature Softmax）</span>，把所有分数先除以<strong>温度系数 $T > 1$</strong> 再算 Softmax，就能把尖峰“烫平软化”，让次高类的相对大小清晰浮出水面！
+          </div>
+          <div class="formula-math">
+            $$\text{标准 Softmax:}\quad y'_i = \frac{\exp(y_i)}{\sum_j \exp(y_j)} \qquad\longrightarrow\qquad \text{温度 Softmax:}\quad y'_i = \frac{\exp(y_i / T)}{\sum_j \exp(y_j / T)}$$
+          </div>
+          <details class="worked-example">
+            <summary>🧮 点击展开：100% 还原课件 P36 手算例题（$y_1=100, y_2=10, y_3=1$）</summary>
+            <div class="worked-body">
+              <ol>
+                <li><strong>不加温度（$T = 1$）</strong>：
+                  $e^{100} \approx 2.69 \times 10^{43}$，而 $e^{10} \approx 2.20 \times 10^4$，$e^1 \approx 2.72$。
+                  结果：$y'_1 = \mathbf{1},\ y'_2 \approx \mathbf{0},\ y'_3 \approx \mathbf{0}$——彻底退化成 One-hot 硬标签，蒸馏失效！
+                </li>
+                <li><strong>加温度 $T = 100$</strong>：
+                  先除以 $T$：$y_1/T = 1,\ y_2/T = 0.1,\ y_3/T = 0.01$。
+                  求指数：$e^1 \approx 2.718,\ e^{0.1} \approx 1.105,\ e^{0.01} \approx 1.010$，总和 $\approx 4.833$。
+                  归一化得：$y'_1 = \frac{2.718}{4.833} \approx \mathbf{0.56}$，
+                  $y'_2 = \frac{1.105}{4.833} \approx \mathbf{0.23}$，
+                  $y'_3 = \frac{1.010}{4.833} \approx \mathbf{0.21}$！类别 2 比类别 3 更接近类别 1 的暗知识被完美保留！
+                </li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
+        <!-- 互动实验 2 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：知识蒸馏温度 $T$ Softmax 软化滑块（还原课件 P36）</div>
+            <span class="figure-badge badge-lab">拖动交互</span>
+          </div>
+          <div class="lab-desc">
+            拖动温度滑块 $T \in [1, 200]$，亲眼观察 $[100, 10, 1]$ 如何从死板的硬标签 $[1, 0, 0]$ 逐步软化为课件 P36 标答 $[0.56, 0.23, 0.21]$！
+          </div>
+          <div id="lab-kd-temperature"></div>
+        </div>
+
+        <h3>10.3.3 招式③：Parameter Quantization（参数量化，P37–P38）</h3>
+        <p>
+          <span class="term" data-term="quantization">参数量化</span>从“存储精度”下手压缩体积，层层递进共三招：
+        </p>
+        <ol>
+          <li><strong>低比特表示</strong>：用 16-bit、8-bit 甚至二值（1-bit）代替 32-bit 浮点数存权重。</li>
+          <li><strong>权重聚类（Weight Clustering）</strong>：把相近权重聚成 $K$ 类共享中心值（例如右图把 16 个浮点权重聚成 4 种颜色，每个位置只需存 <strong>2 bits</strong> 索引，再配一张 4 格查表 Table）。</li>
+          <li><strong>变长编码（Huffman 编码）</strong>：出现频率高的聚类用更短的比特表示，稀有聚类用更长的比特表示，进一步压榨存储空间！</li>
+        </ol>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap10/slide38_quantization_clustering.png" alt="课件 P38 参数量化权重聚类与霍夫曼编码" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P38</span>
+            <strong>权重聚类与查表压缩</strong>：原始 16 个浮点权重聚成 4 类（黄 -0.4、蓝 0.4、绿 2.9、橙 -4.2），矩阵里只存 2-bit 颜色编号，配合霍夫曼编码压缩率更高！
+          </div>
+        </div>
+
+        <h3>10.3.4 招式④：Architecture Design——低秩分解与深度可分离卷积（P39–P44）</h3>
+        <p>
+          除了压缩已有模型，更根本的是直接设计天生轻巧的网络积木：
+        </p>
+        <ul>
+          <li><strong><span class="term" data-term="low-rank-approximation">低秩分解（Low-Rank Approximation，P39）</span></strong>：把大权重矩阵 $W \in \mathbb{R}^{M \times N}$ 拆成两个瘦矩阵相乘 $W \approx U V$（$U \in \mathbb{R}^{M \times K}, V \in \mathbb{R}^{K \times N}$，其中 $K \ll M, N$），参数量从 $MN$ 降为 $K(M+N)$。</li>
+          <li><strong><span class="term" data-term="depthwise-separable-conv">深度可分离卷积（Depthwise Separable Convolution，P40–P44）</span></strong>：MobileNet 等移动端神器的核心，把标准卷积“空间提取 + 通道融合一把抓”拆解为两步分工：
+            <ol>
+              <li><strong>Depthwise Convolution（逐通道空间卷积）</strong>：每个卷积核<strong>只管 1 个输入通道</strong>，核数量 = 输入通道数 $I$，通道间完全不交互！参数量 = $k \times k \times I$。</li>
+              <li><strong>Pointwise Convolution（逐点 $1\times 1$ 卷积）</strong>：用 $O$ 个 $1\times 1\times I$ 的滤波器专门负责跨通道融合！参数量 = $I \times O$。</li>
+            </ol>
+          </li>
+        </ul>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 2：深度可分离卷积 vs 标准卷积参数量比值（对应课件 P40–P44）</span>
+            <span class="tag-badge tag-exam">压轴必考计算</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：标准卷积要给 $O$ 个输出通道各配一套 $k\times k\times I$ 的大滤镜（乘法关系）；深度可分离卷积把空间卷积和通道融合拆成两步（加法关系），参数量直接打骨折！
+          </div>
+          <div class="formula-math">
+            $$\frac{\text{Depthwise Separable 参数量}}{\text{Standard Conv 参数量}} = \frac{k \times k \times I + I \times O}{k \times k \times I \times O} = \boxed{\frac{1}{O} + \frac{1}{k^2}}$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$I$</strong>：输入特征图通道数</div>
+            <div class="symbol-item"><strong>$O$</strong>：输出特征图通道数</div>
+            <div class="symbol-item"><strong>$k \times k$</strong>：空间卷积核大小（常为 $3\times 3$）</div>
+            <div class="symbol-item"><strong>直觉结论</strong>：当 $O$ 很大且 $k=3$ 时，参数仅剩约 $1/9 \approx \mathbf{11\%}$！</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：100% 还原课件 P40–P42 小数字手算（$k=3, I=2, O=4$）</summary>
+            <div class="worked-body">
+              <ul>
+                <li><strong>标准卷积（P40）</strong>：$3 \times 3 \times 2 \times 4 = \mathbf{72}$ 个参数。</li>
+                <li><strong>深度可分离卷积（P42）</strong>：
+                  Depthwise 部分 $3 \times 3 \times 2 = \mathbf{18}$；
+                  Pointwise 部分 $1 \times 1 \times 2 \times 4 = \mathbf{8}$；
+                  合计 $18 + 8 = \mathbf{26}$ 个参数！
+                </li>
+                <li><strong>用比值公式验算</strong>：$\frac{1}{4} + \frac{1}{9} = \frac{13}{36} = \frac{26}{72} \approx \mathbf{36.1\%}$，直接省掉 63.9% 参数！如果把通道数换成真实的 $I=64, O=128$，省算比例更飙升至 <strong>88.1%</strong>（快近 8.4 倍）！</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap10/slide44_depthwise_separable_ratio.png" alt="课件 P44 深度可分离卷积参数量比值推导" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P44</span>
+            <strong>标准卷积 vs 深度可分离卷积参数拆解</strong>：红框圈出决定性的 $1/(k\times k)$ 项——只要输出通道 $O$ 够大，参数缩减倍数几乎由卷积核面积 $k^2$ 直接决定！
+          </div>
+        </div>
+
+        <!-- 互动实验 3 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 3：深度可分离卷积参数省算计算器（还原课件 P40–P44）</div>
+            <span class="figure-badge badge-lab">必考计算器</span>
+          </div>
+          <div class="lab-desc">
+            自由调节卷积核大小 $k$、输入通道 $I$ 和输出通道 $O$，一键切换课件 P40–P42 原例与 MobileNet 实战层，实时看清省下多少倍参数！
+          </div>
+          <div id="lab-depthwise-conv"></div>
+        </div>
+
+        <h3>10.3.5 招式⑤：Dynamic Computation（动态计算，P45–P46）</h3>
+        <p>
+          同一部手机在满电和剩 5% 低电量时，算力预算截然不同。<span class="term" data-term="dynamic-computation">Dynamic Computation</span>（代表作：<strong>Dynamic Depth / MSDNet</strong>）在网络中间各层挂上“提前下车出口（Extra Layer 1, Extra Layer 2, …）”，训练时联合优化所有出口的总损失 $L = e_1 + e_2 + \dots + e_L$。部署后：<strong>高电量或难样本跑完深层保高精度，低电量或简单样本从浅层提前输出省电！</strong>
+        </p>
+
+        <!-- 模型压缩五大方法总表 -->
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>压缩技术</th>
+                <th>核心操作</th>
+                <th>期末高频考点 / 实战要点</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>① 网络剪枝 (Pruning)</strong></td>
+                <td>评估权重/神经元重要性 → 剪除 → 微调恢复</td>
+                <td>Neuron Pruning 架构规则更易加速；<strong>彩票假说</strong>强调原始初始化权重</td>
+              </tr>
+              <tr>
+                <td><strong>② 知识蒸馏 (KD)</strong></td>
+                <td>小 Student 拟合大 Teacher 的软概率分布</td>
+                <td><strong>温度 $T$ Softmax</strong> 放大非目标类暗知识</td>
+              </tr>
+              <tr>
+                <td><strong>③ 参数量化 (Quantization)</strong></td>
+                <td>降比特数 + 权重聚类查表 + Huffman 编码</td>
+                <td>4 聚类仅需 2 bits；高频聚类配更短码字</td>
+              </tr>
+              <tr>
+                <td><strong>④ 架构设计 (Arch Design)</strong></td>
+                <td>低秩分解 $W\approx UV$；深度可分离卷积</td>
+                <td>参数比 <strong>$\frac{1}{O}+\frac{1}{k^2}$</strong>（MobileNet 核心）</td>
+              </tr>
+              <tr>
+                <td><strong>⑤ 动态计算 (Dynamic)</strong></td>
+                <td>中间层设提前退出分类头（MSDNet）</td>
+                <td>按设备电量/样本难度动态决定计算深度，$L=\sum e_i$</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================
+             PART 3: 安全性 Adversarial Attack & Defense (Slides P48-P72)
+             ================================================================ -->
+        <h2 id="sec-security-attack" data-toc="10.4 安全性：白盒与黑盒对抗攻击"><span class="sec-num">10.4</span> 支柱三（上）：AI 安全性——如何用人眼看不见的噪点攻破深度网络？（对应 P48–P67）</h2>
+
+        <p class="deep-only">
+          把模型部署到垃圾邮件拦截、恶意软件检测、网络入侵检测和自动驾驶中时，“对普通随机噪声鲁棒、大多数时候好用”远远不够——因为现实中存在<strong>蓄意构造输入来欺骗 AI 的人类恶意</strong>（P48）！
+        </p>
+
+        <h3>10.4.1 对抗攻击的数学公式与隐蔽约束（P50–P57）</h3>
+        <p>
+          <span class="term" data-term="adversarial-attack">对抗攻击（Adversarial Attack）</span>的目标是给原图 $x^0$ 叠加一个肉眼几乎看不出的微小扰动 $\Delta x$ 得到 $x' = x^0 + \Delta x$，让原本高置信度判成 <code>Tiger Cat (0.64)</code> 的 ResNet-50 瞬间以 <strong>1.00</strong> 的离谱自信把它判成 <code>Star Fish（海星）</code>！
+        </p>
+
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 前置补课：什么是向量的 $L_2$ 范数与 $L_\infty$ 范数？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+          <p>
+            把一张图片的所有像素变化量排成向量 $\Delta x = [\Delta x_1, \Delta x_2, \dots]$：<strong>$L_2$ 范数</strong>就是中学学过的欧氏距离（各分量平方和开根号，看总体改动量）；<strong>$L_\infty$ 范数</strong>则简单粗暴，直接取所有像素改动绝对值的<strong>最大值</strong> $\max_i |\Delta x_i|$——只要保证改得最狠的那个像素也不超过 $\epsilon$，整张图在人眼看来就完全没变！
+          </p>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 3：训练 vs 非定向攻击 vs 定向攻击（对应课件 P51–P55）</span>
+            <span class="tag-badge tag-exam">高频对比考点</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：攻击神经网络和训练神经网络用的是<strong>完全同一套梯度下降算法</strong>，唯一区别是——<strong>训练时固定输入 $x$、调参数 $\theta$；攻击时固定参数 $\theta$、反过来调输入图片 $x'$</strong>（分为<span class="term" data-term="targeted-nontargeted">非定向攻击与定向攻击</span>），同时每步把 $x'$ 拉回隐蔽范围 $d(x^0, x') \le \epsilon$ 内别被人发现！
+          </div>
+          <div class="formula-math">
+            $$\text{正常训练（固定 }x\text{ 调 }\theta\text{）：}\ L_{\text{train}}(\theta) = C(y^0, y^{\text{true}})$$
+            $$\text{非定向攻击（固定 }\theta\text{ 调 }x'\text{）：}\ L(x') = -C(y', y^{\text{true}})$$
+            $$\text{定向攻击（固定 }\theta\text{ 调 }x'\text{）：}\ L(x') = -C(y', y^{\text{true}}) + C(y', y^{\text{false}})$$
+            $$\text{隐蔽约束（不要被发现）：}\ x^* = \arg\min_{d(x^0, x') \le \epsilon} L(x')$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong><span class="term" data-term="linf-l2-norm">$L_2$ 范数约束</span></strong>：$\|x^0 - x'\|_2 = \sqrt{\sum (\Delta x_i)^2} \le \epsilon$（几何边界为<strong>圆/球</strong>）</div>
+            <div class="symbol-item"><strong>$L_\infty$ 范数约束</strong>：$\|x^0 - x'\|_\infty = \max_i |\Delta x_i| \le \epsilon$（几何边界为<strong>正方形/超立方体</strong>）</div>
+            <div class="symbol-item"><strong>为何 $L_\infty$ 更符合人眼隐蔽？</strong>同样 $L_2$ 下，“每像素微调一点点（小 $L_\infty$）”远比“把一个像素改得很夸张（大 $L_\infty$）”更不易察觉（P52）！</div>
+            <div class="symbol-item"><strong><span class="term" data-term="fgsm">FGSM</span>（快速梯度符号法）</strong>：单步直接按梯度符号走满步长 $\epsilon$：$x' = x^0 - \epsilon\cdot\text{sign}(\nabla_x L)$（天生满足 $L_\infty$）。</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap10/slide51_attack_loss.png" alt="课件 P51 对抗攻击损失函数" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P51</span>
+              <strong>训练 vs 两类对抗攻击一目了然</strong>：定向攻击同时推远真类 <code>cat</code>（红箭头 far）、拉近假类 <code>fish</code>（蓝箭头 close），并把 $x'$ 紧贴原图 $x^0$。
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/chap10/slide59_highdim_direction.png" alt="课件 P59 随机方向 vs 特定攻击方向" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P59</span>
+              <strong>深度揭秘：为什么加随机噪声不怕，加对抗噪声一碰就碎？</strong>在高维像素空间里，沿<strong>随机方向（上图）</strong>虎斑猫区域宽广平缓；但沿梯度找出的<strong>特定方向（下图）</strong>，虎斑猫竟然只是一根极细的针尖，轻轻一推就坠入“键盘/海星”的广袤深渊！
+            </div>
+          </div>
+        </div>
+
+        <!-- 互动实验 4 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 4：FGSM 对抗扰动 $\epsilon$、$L_2 / L_\infty$ 投影与平滑防御演练</div>
+            <span class="figure-badge badge-lab">综合交互</span>
+          </div>
+          <div class="lab-desc">
+            拖动扰动预算 $\epsilon$ 亲眼见证人眼无感的噪点如何瞬间把虎斑猫翻转成海星；切换 <strong>$L_\infty$ vs $L_2$</strong> 看懂投影函数 <code>fix(xᵗ)</code>（P55），再试试一键开启<strong>被动平滑滤波防御</strong>（P69–P70）！
+          </div>
+          <div id="lab-fgsm-attack"></div>
+        </div>
+
+        <h3>10.4.2 藏起模型参数就安全了吗？黑盒攻击与真实物理世界攻击（P61–P67）</h3>
+        <p>
+          上面用梯度求导需要知道网络参数 $\theta$，称为<strong>白盒攻击（White-Box Attack）</strong>。很多人以为：“只要我像商业 API 那样把模型参数藏在云端不公开，黑客就攻不进来吧？”——<strong>错！<span class="term" data-term="black-box-attack">黑盒攻击（Black-Box Attack）</span>同样能打穿！</strong>
+        </p>
+        <ul>
+          <li><strong>代理网络攻击法（Proxy Network，P62–P63）</strong>：如果攻击者拥有同源训练数据，或通过不断调用目标 API 收集一批输入输出对，就可以自己训练一个<strong>代理网络（Proxy Network）</strong>，在自己的代理网络上做白盒攻击生成对抗样本，再直接拿去攻击黑盒目标网络——由于不同网络学到的高维脆弱方向高度相似（<strong>对抗样本迁移性</strong>），成功率极高！</li>
+          <li><strong>真实物理世界攻击（P64–P67）</strong>：对抗攻击不仅存在像素文件里，戴上一副印有特殊花纹的眼镜就能骗过人脸识别系统伪装成他人（CMU 论文，P65），在路边 <code>STOP</code> 停车牌上贴几块黑白贴纸就能让自动驾驶视觉模型误认成限速牌（P67）！物理攻击需克服三大现实挑战（P66）：① 扰动必须跨多视角/距离泛化；② 相邻像素差异太极端相机拍不出来；③ 颜色必须在打印机可打印色域内。</li>
+        </ul>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/chap10/slide62_blackbox_proxy.png" alt="课件 P62 黑盒攻击与代理网络" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P62</span>
+            <strong>黑盒攻击标准路径</strong>：攻击者用训练数据或 API 查询对训练 Proxy 网络 → 在 Proxy 上制造对抗样本 → 迁移回原 Black-Box 网络依然一击致命！
+          </div>
+        </div>
+
+        <!-- ================================================================
+             PART 3 (CONT): 防御 Defense (Slides P68-P72)
+             ================================================================ -->
+        <h2 id="sec-security-defense" data-toc="10.5 安全防御：被动防御 vs 主动对抗训练"><span class="sec-num">10.5</span> 支柱三（下）：AI 防御体系——被动滤波 vs 主动对抗训练（对应 P68–P72）</h2>
+
+        <div class="callout callout-warn exam-highlight">
+          <div class="callout-title">⚠️ 期末高频判断题陷阱（课件 P68 第一句话！） <span class="tag-badge tag-exam">易错必背</span></div>
+          <p>
+            <strong>常规防过拟合三板斧——权重正则化（Weight Regularization）、Dropout 以及模型集成（Model Ensemble）——全都无法防御对抗攻击！</strong>必须采用专门的对抗防御手段。
+          </p>
+        </div>
+
+        <p>
+          针对对抗攻击，安全防御分为两大路线（P68–P72）：
+        </p>
+        <ul>
+          <li><strong><span class="term" data-term="passive-defense">被动防御（Passive Defense）</span></strong>：不改动原模型参数，而是在模型前端加过滤器（如高斯平滑 Smoothing、推理期随机缩放裁剪）削弱精密的对抗噪声，或将其视作异常检测拦截可疑样本。</li>
+          <li><strong><span class="term" data-term="proactive-defense">主动防御（Proactive Defense / 对抗训练）</span></strong>：核心精神是“<strong>找出漏洞、补起来</strong>”——在每轮训练迭代中现场用攻击算法构造对抗样本 $\tilde{x}^n$，标回正确标签 $\hat{y}^n$ 组成新训练集 $X'$ 参与模型更新（动态数据增强），主动填平决策边界的脆弱悬崖。</li>
+        </ul>
+
+        <!-- 自绘高清 SVG：被动防御 vs 主动防御 -->
+        <div class="figure-card">
+          <div class="figure-stage svg-stage">
+            <svg viewBox="0 0 820 230" width="100%" style="max-width:800px;height:auto;font-family:var(--font-sans);">
+              <defs>
+                <marker id="a10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                </marker>
+              </defs>
+              <!-- Left: Passive Defense -->
+              <rect x="12" y="14" width="386" height="202" rx="12" fill="var(--bg-elevated)" stroke="var(--amber-border)" stroke-width="1.6"/>
+              <text x="205" y="38" text-anchor="middle" font-size="13.5" font-weight="800" fill="var(--amber)">🛡️ 被动防御（Passive Defense · 不改模型）</text>
+              <rect x="26" y="64" width="76" height="44" rx="8" fill="var(--rose-soft)" stroke="var(--rose)"/>
+              <text x="64" y="83" text-anchor="middle" font-size="11" font-weight="700" fill="var(--rose)">原图 +</text>
+              <text x="64" y="99" text-anchor="middle" font-size="11" font-weight="700" fill="var(--rose)">对抗噪声</text>
+              <line x1="104" y1="86" x2="128" y2="86" stroke="#475569" stroke-width="1.8" marker-end="url(#a10)"/>
+              <rect x="132" y="58" width="96" height="56" rx="8" fill="var(--amber-soft)" stroke="var(--amber)" stroke-width="1.6"/>
+              <text x="180" y="82" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--amber)">前置过滤器</text>
+              <text x="180" y="99" text-anchor="middle" font-size="10" fill="var(--text-secondary)">平滑 / 随机缩放</text>
+              <line x1="230" y1="86" x2="254" y2="86" stroke="#475569" stroke-width="1.8" marker-end="url(#a10)"/>
+              <rect x="258" y="64" width="66" height="44" rx="8" fill="var(--primary-soft)" stroke="var(--primary)"/>
+              <text x="291" y="90" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--primary)">原模型</text>
+              <line x1="326" y1="86" x2="344" y2="86" stroke="#475569" stroke-width="1.8" marker-end="url(#a10)"/>
+              <text x="368" y="90" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--green)">猫 ✅</text>
+              <text x="205" y="144" text-anchor="middle" font-size="11" fill="var(--text-secondary)">• 优点：即插即用，不重新训练模型（P69–P71）</text>
+              <text x="205" y="165" text-anchor="middle" font-size="11" fill="var(--text-secondary)">• 缺点①：轻微拉低干净图准确率（0.64 → 0.45）</text>
+              <text x="205" y="186" text-anchor="middle" font-size="11" fill="var(--rose)">• 缺点②：过滤规则一旦泄露，易遭自适应攻击绕过</text>
+
+              <!-- Right: Proactive Defense -->
+              <rect x="422" y="14" width="386" height="202" rx="12" fill="var(--bg-elevated)" stroke="var(--teal-border)" stroke-width="1.6"/>
+              <text x="615" y="38" text-anchor="middle" font-size="13.5" font-weight="800" fill="var(--teal)">⚔️ 主动防御（Proactive · 对抗训练改模型）</text>
+              <rect x="444" y="62" width="110" height="44" rx="8" fill="var(--primary-soft)" stroke="var(--primary)"/>
+              <text x="499" y="81" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">① 找出漏洞</text>
+              <text x="499" y="97" text-anchor="middle" font-size="10" fill="var(--text-secondary)">用攻击造 x̃ⁿ</text>
+              <line x1="556" y1="84" x2="594" y2="84" stroke="#475569" stroke-width="1.8" marker-end="url(#a10)"/>
+              <rect x="598" y="62" width="190" height="44" rx="8" fill="var(--teal-soft)" stroke="var(--teal)" stroke-width="1.6"/>
+              <text x="693" y="81" text-anchor="middle" font-size="11" font-weight="800" fill="var(--teal)">② 把洞补起来（重训模型）</text>
+              <text x="693" y="97" text-anchor="middle" font-size="10" fill="var(--text-secondary)">标回真标签 (x̃ⁿ, ŷⁿ) 加入更新</text>
+              <path d="M 693 108 L 693 126 L 499 126 L 499 110" fill="none" stroke="var(--teal)" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#a10)"/>
+              <text x="596" y="122" text-anchor="middle" font-size="10" font-weight="700" fill="var(--teal)">For t = 1 to T（每轮动态重新找新漏洞！）</text>
+              <text x="615" y="152" text-anchor="middle" font-size="11" fill="var(--text-secondary)">• 本质：一种<strong>动态数据增强（Data Augmentation）</strong></text>
+              <text x="615" y="173" text-anchor="middle" font-size="11" fill="var(--text-secondary)">• 优点：真正加固决策边界，显著提升模型鲁棒性</text>
+              <text x="615" y="194" text-anchor="middle" font-size="11" fill="var(--rose)">• 缺点：训练耗时大增，且对<strong>未知新攻击算法</strong>仍可能失守</text>
+            </svg>
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-svg">自绘对比图</span>
+            <strong>被动防御 vs 主动防御（对应课件 P68–P72）</strong>：被动防御是在原模型外筑“滤网”（如 Smoothing、推理期随机缩放填充）；主动防御是“以攻促防、找洞补洞”，持续把对抗样本作为每轮不同的动态数据增广喂给模型。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 6: 互动自测与期末高频题 (10 题)
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="10.6 互动自测与期末高频题"><span class="sec-num">10.6</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <!-- Q1 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 在课件著名的“宝可梦 vs 数码宝贝”分类案例中，测试集准确率高达 98.4%，最终是靠哪项技术揭穿了模型在“看 PNG 黑色背景作弊”？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. Knowledge Distillation（知识蒸馏）</button>
+              <button class="quiz-opt" data-val="B">B. Saliency Map（显著图，$|\partial y_k / \partial x_n|$）</button>
+              <button class="quiz-opt" data-val="C">C. Parameter Quantization（参数量化）</button>
+              <button class="quiz-opt" data-val="D">D. Activation Maximization（激活最大化）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P11–P15！绘制每张图片的 Saliency Map 后，发现梯度高亮全部集中在四周背景而不是精灵本体，从而发现了 PNG 透明背景读入变全黑的数据泄露漏洞。</div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 关于 LIME 局部可解释方法，下列叙述<strong>正确</strong>的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. LIME 必须读取并修改黑盒神经网络内部的每一层权重参数</button>
+              <button class="quiz-opt" data-val="B">B. LIME 用一个线性模型在全局整个输入空间完美替代深度神经网络</button>
+              <button class="quiz-opt" data-val="C">C. LIME 在待解释样本的局部邻域采样（如随机删去部分超像素），拟合简单线性代理模型，并用线性权重 $w_m$ 解释各部件贡献</button>
+              <button class="quiz-opt" data-val="D">D. LIME 属于全局解释方法（Global Explanation）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P17–P22！LIME 是 Model-Agnostic（无需看黑盒内部）的<strong>局部</strong>解释方法，线性模型全局模仿不了深度网络，但可以在局部邻域拟合切平面。</div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 彩票假说（Lottery Ticket Hypothesis，课件 P33–P34）最核心的实验发现是什么？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 剪枝后的稀疏子网络若复用其最初的原始初始化权重重新训练能达到极佳精度，但若重新随机初始化再训则效果变差</button>
+              <button class="quiz-opt" data-val="B">B. 剪枝时一次性剪掉 95% 权重比渐进剪枝+微调效果更好</button>
+              <button class="quiz-opt" data-val="C">C. 直接从头训练小网络永远比先训大网络再剪枝更容易优化</button>
+              <button class="quiz-opt" data-val="D">D. 权重剪枝（Weight Pruning）比神经元剪枝（Neuron Pruning）更容易在 GPU 上规则加速</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P31–P34！彩票假说说明大网络相当于同时买了大量子网络彩票，剪枝找出了“中奖子网结构 + 幸运原始初始化”的组合。</div>
+          </div>
+
+          <!-- Q4 -->
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> 某卷积层输入通道 $I=32$、输出通道 $O=64$、卷积核 $k\times k = 3\times 3$。改用深度可分离卷积（Depthwise Separable Convolution）后，参数量大约是标准卷积的多少？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 约 $50\%$</button>
+              <button class="quiz-opt" data-val="B">B. 约 $33.3\%$</button>
+              <button class="quiz-opt" data-val="C">C. 约 $25.0\%$</button>
+              <button class="quiz-opt" data-val="D">D. 约 $12.7\%$（即 $\frac{1}{64} + \frac{1}{9}$）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P44 必考比值公式！$\frac{1}{O} + \frac{1}{k^2} = \frac{1}{64} + \frac{1}{9} \approx 0.0156 + 0.1111 = \mathbf{12.67\%}$（标准卷积 18,432 参数，深度可分离卷积仅 $288 + 2048 = 2,336$ 参数）。</div>
+          </div>
+
+          <!-- Q5 -->
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 关于对抗攻击中的 $L_2$ 范数约束与 $L_\infty$ 范数约束（课件 P52、P55），下列说法<strong>正确</strong>的是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. $L_\infty$ 范数等于所有像素变化量的平方和</button>
+              <button class="quiz-opt" data-val="B">B. 相同 $L_2$ 距离下，把微小变化均匀分摊到每个像素（小 $L_\infty$）比把巨大变化集中在一个像素上（大 $L_\infty$）更难被人眼察觉</button>
+              <button class="quiz-opt" data-val="C">C. 在二维空间中，$L_2$ 约束边界是正方形，$L_\infty$ 约束边界是圆形</button>
+              <button class="quiz-opt" data-val="D">D. 攻击阶段需要固定输入 $x'$ 并用梯度下降不断更新网络参数 $\theta$</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P51–P55！$L_\infty = \max_i |\Delta x_i|$ 限制单像素最大改动（几何边界是正方形）；攻击时固定 $\theta$ 优化输入 $x'$。</div>
+          </div>
+
+          <!-- Q6 -->
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 只要我们在商业云端 API 中严格保密深度学习模型的内部权重参数 $\theta$，并给模型加上 Dropout 和模型集成（Ensemble），就能彻底杜绝对抗攻击。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>对应课件 P61–P62 &amp; P68！第一，隐藏参数仍可被<strong>黑盒攻击</strong>通过训练代理网络（Proxy Network）迁移攻破；第二，权重正则化、Dropout 与模型集成均无法有效防御对抗攻击！</div>
+          </div>
+
+          <!-- Q7 -->
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 在知识蒸馏中引入大于 1 的温度系数 $T$ 对 logits 进行缩放后再过 Softmax，可以缓解分布过于尖锐的问题，让非目标类别之间的相对概率（“暗知识”）更清晰地传递给 Student 网络。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P35–P36！例如 logits $[100, 10, 1]$ 在 $T=1$ 时退化为 $[1, 0, 0]$，而调大到 $T=100$ 后软化为 $[0.56, 0.23, 0.21]$。</div>
+          </div>
+
+          <!-- Q8 简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 简述局部解释（Local Explanation）与全局解释（Global Explanation）的区别，并说明为什么全局解释中的直接激活最大化 $x^* = \arg\max_x y_i$ 往往产不出人眼可辨认的图像，如何改进？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>概念区别</strong>：局部解释针对单张具体输入解释模型的某一次决策（“为何把这张图判成猫”），如 Saliency Map、LIME；全局解释针对整个模型探究其学到的类别概念（“模型眼中猫长啥样”），如 Activation Maximization。</li>
+                  <li><strong>直接激活最大化失败的原因</strong>：深度网络在高维像素空间存在大量无意义的噪点也能获得极高分类置信度（类似对抗样本），因此无约束优化往往输出一堆雪花噪点。</li>
+                  <li><strong>两种改进方案</strong>：① 加入手工先验正则项 $x^* = \arg\max_x (y_i + R(x))$（如 $L_1$ 稀疏惩罚约束像素像真实手写数字）；② <strong>生成器约束（Generator Constraint）</strong>：接入预训练图像生成器 $x=G(z)$，改为在低维隐空间优化 $z^* = \arg\max_z y_i$ 并输出 $x^*=G(z^*)$，强制生成的图像落在自然图像流形上。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q9 计算与论述 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末计算 9</span> 请推导深度可分离卷积（Depthwise Separable Convolution）与标准卷积的参数量比值公式；并说明为何实际移动端部署中，Neuron Pruning 通常比 Weight Pruning 更能带来真实推理加速？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>参数量推导</strong>：设输入通道数为 $I$、输出通道数为 $O$、卷积核大小为 $k\times k$。
+                    标准卷积参数量 $= (k \times k \times I) \times O$；
+                    深度可分离卷积由 Depthwise（$I$ 个单通道 $k\times k$ 核，参数 $k^2 I$）与 Pointwise（$O$ 个 $1\times 1\times I$ 核，参数 $I O$）组成，总参数量 $= k^2 I + IO$。
+                    两者比值为：$\frac{k^2 I + IO}{k^2 I O} = \mathbf{\frac{1}{O} + \frac{1}{k^2}}$。
+                  </li>
+                  <li><strong>Neuron Pruning vs Weight Pruning</strong>：Weight Pruning 随机置零单个权重后，参数矩阵变为不规则稀疏矩阵，普通 GPU 并行矩阵乘法仍要算零元素且需要额外存储稀疏索引，难以真加速；Neuron Pruning 直接删除整行/整列对应神经元，剪完后网络结构依然规则紧凑，能直接削减矩阵维度实现硬件加速。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <!-- Q10 综合简答 -->
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 10</span> 请写出定向对抗攻击（Targeted Attack）的目标函数与约束条件，解释什么是黑盒攻击（Black-Box Attack），并对比被动防御（Passive Defense）与主动防御（Proactive Defense / 对抗训练）的优缺点。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>定向攻击目标与约束</strong>：固定模型参数 $\theta$，优化对抗输入 $x'$ 最小化 $L(x') = -C(y', y^{\text{true}}) + C(y', y^{\text{false}})$（远离真实类、逼近指定假类），同时满足隐蔽距离约束 $d(x^0, x') \le \epsilon$（常用 $L_2$ 或 $L_\infty$ 范数）。</li>
+                  <li><strong>黑盒攻击原理</strong>：即使无法获取目标模型参数 $\theta$，攻击者也可利用同源数据或查询 API 收集输入输出对，训练一个本地代理网络（Proxy Network），在代理网络上白盒构造对抗样本，凭借对抗样本的跨模型迁移性攻破原黑盒模型。</li>
+                  <li><strong>被动 vs 主动防御</strong>：
+                    <ul>
+                      <li><strong>被动防御</strong>：不改模型，在前端加平滑滤波（Smoothing）或推理期随机缩放裁剪来破坏精细对抗噪声。优点是不需重训；缺点是轻微降低正常图精度，且滤波方案泄露后容易被自适应攻击绕过。</li>
+                      <li><strong>主动防御（对抗训练）</strong>：“找洞补洞”——每轮训练先用攻击算法现场生成对抗样本并标上正确标签组成新数据集 $X'$ 加入模型更新（动态数据增强）。优点是真正强化决策边界；缺点是训练计算开销大，且仍可能防不住未见过的新型攻击算法。</li>
+                    </ul>
+                  </li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap09.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 9 GNN 图神经网络</a>
+          <a href="chap11.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;border-color:var(--primary);color:var(--primary);">下一章：Chap 11 无监督学习（降维与 VAE） →</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/chap09-10-widgets.js"></script>
+</body>
+</html>
