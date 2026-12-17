@@ -17,7 +17,8 @@
     { id: "chap10", num: "Chap 10", title: "可解释性、压缩性与安全性", href: "chapters/chap10.html", ready: true, arc: "非欧与可信AI" },
     { id: "chap11", num: "Chap 11", title: "无监督学习（降维与 VAE）", href: "chapters/chap11.html", ready: true, arc: "少标签范式" },
     { id: "chap12", num: "Chap 12", title: "自监督学习（MAE 与对比）", href: "chapters/chap12.html", ready: true, arc: "少标签范式" },
-    { id: "chap13", num: "Chap 13", title: "半监督学习", href: "chapters/chap13.html", ready: true, arc: "少标签范式" }
+    { id: "chap13", num: "Chap 13", title: "半监督学习", href: "chapters/chap13.html", ready: true, arc: "少标签范式" },
+    { id: "diffusion", num: "Diffusion", title: "扩散模型（新版 Chap 11）", href: "chapters/diffusion.html", ready: true, arc: "扩散生成" }
   ];
 
   const isSubPage = document.body.dataset.root === "..";
@@ -29,7 +30,7 @@
     const sidebar = document.getElementById("sidebar");
     if (!sidebar) return;
 
-    let html = `<div class="sidebar-section-title">全书章节（12 讲）</div><ul class="nav-list">`;
+    let html = `<div class="sidebar-section-title">全书章节（13 讲）</div><ul class="nav-list">`;
     CHAPTERS.forEach((ch) => {
       const isCurrent = ch.id === currentPageId;
       const cls = `nav-link ${isCurrent ? "active" : ""} ${ch.ready ? "" : "upcoming"}`;

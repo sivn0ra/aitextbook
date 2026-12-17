@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>大数据与人工智能 · 交互式图解教材（全 12 章完整版）</title>
+  <title>大数据与人工智能 · 交互式图解教材（全 13 章完整版）</title>
   <link rel="stylesheet" href="assets/vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="assets/css/textbook.css" />
 </head>
@@ -32,23 +32,26 @@
     <main class="main">
       <div class="content-container">
         <section class="chapter-hero">
-          <div class="hero-eyebrow">课程互动电子书 · 全 12 章完整版</div>
+          <div class="hero-eyebrow">课程互动电子书 · 全 13 章完整版（含新版 Diffusion）</div>
           <h1 class="chapter-title">大数据与人工智能：从直觉吃透到期末通关</h1>
           <p class="chapter-subtitle">
-            基于你的全部 12 份课堂 PDF（Chap 1–7、Chap 9–13，合计 667 页课件）重构而成的离线互动教材：大白话直觉讲透原理 + 原图高清批注 + 30+ 交互式机制实验室 + 120 道互动自测与期末高频简答，支持一键切换「考前速通模式」。
+            融合两版课堂 PDF（涵盖原有 Chap 1–7、Chap 9–13 与新版 <strong>Chap 11 Diffusion</strong>，合计 708 页课件）重构而成的离线互动教材：大白话直觉讲透原理 + 原图高清批注 + 36 个交互式机制实验室 + 130 道互动自测与期末高频简答，支持一键切换「考前速通模式」。
           </p>
           <div class="meta-chips">
-            <span class="meta-chip">📚 全 12 章已完稿（保留原编号，缺 Chap 8）</span>
-            <span class="meta-chip">🖼️ 110+ 张高清原课件批注图 + 33 个交互实验室</span>
-            <span class="meta-chip">📝 120 道自测题 · 190+ 条双语悬浮术语</span>
+            <span class="meta-chip">📚 全 13 章已完稿（新增 Diffusion 扩散模型）</span>
+            <span class="meta-chip">🖼️ 122 张高清原课件批注图 + 36 个交互实验室</span>
+            <span class="meta-chip">📝 130 道自测题 · 205 条双语悬浮术语</span>
             <span class="meta-chip">🔌 100% 本地离线可看（内置 KaTeX）</span>
           </div>
           <div style="margin-top:18px;display:flex;gap:12px;flex-wrap:wrap;">
             <a href="chapters/chap01.html" style="display:inline-flex;align-items:center;gap:8px;background:var(--primary);color:#fff;padding:10px 20px;border-radius:10px;font-weight:700;text-decoration:none;box-shadow:var(--shadow-sm);">
               🚀 从第一章开始系统学习（Chap 1 神经网络） →
             </a>
+            <a href="chapters/diffusion.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;border-color:var(--teal);color:var(--teal);">
+              ✨ 直达新补章：Diffusion 扩散模型
+            </a>
             <a href="chapters/chap05.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">
-              ⭐ 直达核心枢纽：Chap 5 Transformer
+              ⭐ 核心枢纽：Chap 5 Transformer
             </a>
           </div>
         </section>
@@ -197,7 +200,85 @@
           </div>
         </div>
 
-        <h2 id="chapters"><span class="sec-num">章节目录</span> 全部 12 章入口（均已完稿）</h2>
+        <h2 id="syllabus-map"><span class="sec-num">章节对照</span> 新旧课件编号对照表（对照新版 PPT 不迷路）</h2>
+        <p>
+          由于新版课件把大语言模型两章合并、调整了后半学期顺序，并新增了 <strong>Diffusion 扩散模型</strong>，本教材<strong>保留了原有完整内容不删</strong>（包括新版精简掉的 CNN 滤波器可视化、t-SNE/UMAP 与可解释性/压缩性/安全性），同时新增了 Diffusion 一章。按新版 PPT 复习请直接看下表对应跳转：
+        </p>
+        <div class="table-wrap exam-highlight">
+          <table>
+            <thead>
+              <tr>
+                <th>新版课件编号（Chap 1–11）</th>
+                <th>对应本教材章节（点击直达）</th>
+                <th>版本差异与复习提示</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>新版 Chap 1</strong> 神经网络（45p）</td>
+                <td><a href="chapters/chap01.html"><strong>Chap 1 神经网络基础与训练技巧</strong></a></td>
+                <td>内容基本一致，仅少数小标题微调</td>
+              </tr>
+              <tr>
+                <td><strong>新版 Chap 2</strong> CNN（37p）</td>
+                <td><a href="chapters/chap02.html"><strong>Chap 2 CNN 卷积神经网络</strong></a></td>
+                <td>教材保留了新版删去的 CNN 可视化 5 页</td>
+              </tr>
+              <tr>
+                <td><strong>新版 Chap 3</strong> GAN（76p）</td>
+                <td><a href="chapters/chap03.html"><strong>Chap 3 GAN 生成对抗网络</strong></a></td>
+                <td>核心推导完全一致，教材含 AE 铺垫对比</td>
+              </tr>
+              <tr>
+                <td><strong>新版 Chap 4</strong> RNN + LSTM（56p）</td>
+                <td><a href="chapters/chap04.html"><strong>Chap 4 RNN 与 LSTM 循环网络</strong></a></td>
+                <td>与新版逐页字节完全一致</td>
+              </tr>
+              <tr>
+                <td><strong>新版 Chap 5</strong> Attention + Transformer（78p）</td>
+                <td><a href="chapters/chap05.html"><strong>Chap 5 Attention 与 Transformer</strong></a></td>
+                <td>核心完全一致（新版仅省去前情回顾页）</td>
+              </tr>
+              <tr>
+                <td><strong>新版 Chap 6</strong> Large Language Model（86p）</td>
+                <td><a href="chapters/chap06.html"><strong>Chap 6 ELMo/BERT/GPT</strong></a> ＋ <a href="chapters/chap07.html"><strong>Chap 7 Fine-tuning/Prompt</strong></a></td>
+                <td>新版将旧 Chap 6 与 Chap 7 合并为一章</td>
+              </tr>
+              <tr>
+                <td><strong>新版 Chap 7</strong> Self-supervised Learning（42p）</td>
+                <td><a href="chapters/chap12.html"><strong>Chap 12 自监督学习</strong></a></td>
+                <td>编号前移；内容（MAE/对比/自举）完全对应</td>
+              </tr>
+              <tr>
+                <td><strong>新版 Chap 8</strong> GNN（51p）</td>
+                <td><a href="chapters/chap09.html"><strong>Chap 9 GNN 图神经网络</strong></a></td>
+                <td>填补原 Chap 8 空号；核心内容完全对应</td>
+              </tr>
+              <tr>
+                <td><strong>新版 Chap 9</strong> Unsupervised Learning（33p）</td>
+                <td><a href="chapters/chap11.html"><strong>Chap 11 无监督学习</strong></a></td>
+                <td>教材额外保留了新版删去的 t-SNE 与 UMAP</td>
+              </tr>
+              <tr>
+                <td><strong>新版 Chap 10</strong> Semisupervised Learning（33p）</td>
+                <td><a href="chapters/chap13.html"><strong>Chap 13 半监督学习</strong></a></td>
+                <td>编号前移；内容完全对应</td>
+              </tr>
+              <tr style="background:var(--teal-soft);">
+                <td><strong>新版 Chap 11</strong> Diffusion（41p）✨</td>
+                <td><a href="chapters/diffusion.html"><strong>新补：Diffusion 扩散模型</strong></a></td>
+                <td><strong>全新章节！</strong>覆盖 DDPM / DDIM / Rectified Flow</td>
+              </tr>
+              <tr>
+                <td><em>（新版已移除，可作拓展参考）</em></td>
+                <td><a href="chapters/chap10.html"><strong>Chap 10 可解释性、压缩性与安全性</strong></a></td>
+                <td>保留在教材中，供综合视野或选学参考</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="chapters"><span class="sec-num">章节目录</span> 全部 13 章入口（均已完稿）</h2>
 
         <div class="arc-block">
           <div class="arc-header">
@@ -303,6 +384,21 @@
               <div class="cc-title">半监督学习</div>
               <div class="cc-desc">三大基本假设、一致性正则（π-Model → Temporal Ensembling → Mean Teacher EMA）、硬伪标签与熵最小化、GTA-Seg 纠偏与图标签传播平滑度手算。</div>
               <div class="cc-meta"><span>原课件 32 页</span><span>2 个实验 · 10 题</span></div>
+            </a>
+          </div>
+        </div>
+
+        <div class="arc-block">
+          <div class="arc-header">
+            <span class="arc-badge" style="background:var(--teal-soft);color:var(--teal);border-color:var(--teal-border);">阶段五 · 新补章节</span>
+            <strong>扩散生成模型（对应新版 Chap 11）</strong>
+          </div>
+          <div class="chapter-grid">
+            <a class="chapter-card ready" href="chapters/diffusion.html" style="border-color:var(--teal-border);">
+              <div class="cc-top"><span class="cc-num" style="color:var(--teal);">Diffusion · 新补</span><span class="nav-pill ready">已完稿</span></div>
+              <div class="cc-title">扩散模型（DDPM / DDIM / 单步生成）</div>
+              <div class="cc-desc">前向一跳直达与方差坍塌、贝叶斯后验与 ELBO、为何 DDPM 需 1000 步、DDIM 边缘分布跳步、σ=0 能量守恒对比与 Rectified Flow 单步生成。</div>
+              <div class="cc-meta"><span>新版课件 41 页</span><span>3 个实验 · 10 题</span></div>
             </a>
           </div>
         </div>

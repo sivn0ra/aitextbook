@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diffusion 扩散模型（新版 Chap 11）· 大数据与人工智能互动教材</title>
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/textbook.css" />
+</head>
+<body data-page="diffusion" data-root="..">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menu-btn" aria-label="展开目录">☰</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">AI</span>
+        <span>大数据与人工智能 · 互动教材</span>
+      </a>
+    </div>
+    <div class="topbar-controls">
+      <div class="mode-switch" role="group" aria-label="阅读模式切换">
+        <button class="mode-btn active" data-mode="deep">📖 精读模式</button>
+        <button class="mode-btn" data-mode="cram">⚡ 考前速通</button>
+      </div>
+      <button class="icon-btn" id="theme-toggle">🌙 深色</button>
+    </div>
+  </header>
+  <div class="reading-progress" id="reading-progress"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main">
+      <div class="content-container">
+        <section class="chapter-hero">
+          <div class="hero-eyebrow">新补章节 · 对应新版课件 Chap 11 Diffusion（41 页）</div>
+          <h1 class="chapter-title">Diffusion 扩散模型：从 DDPM、DDIM 到单步生成</h1>
+          <p class="chapter-subtitle">
+            继 GAN 与 VAE 之后统治文生图/视频生成的核心范式：先通过“加噪”把高清图像拆成纯高斯白噪声，再学会一步步“剥离噪声”。本章带你打通前向一跳直达公式、贝叶斯后验推导、ELBO 损失、DDIM 跳步原理，以及“为什么 $\sigma_t=0$ 时 DDPM 会糊而 DDIM 却清晰”的绝妙推导。
+          </p>
+          <div class="meta-chips">
+            <span class="meta-chip">⏱️ 精读约 35 分钟 · 速通约 8 分钟</span>
+            <span class="meta-chip">🧪 内置 3 个交互实验 + 10 张课件原图批注</span>
+            <span class="meta-chip">🎯 涵盖 DDPM / DDIM / Rectified Flow / Mask-Predict</span>
+          </div>
+        </section>
+
+        <div class="cram-banner">
+          <strong>⚡ 当前为「考前速通模式」</strong>：已隐藏铺垫故事，仅保留<strong>必背定义、核心公式、原图批注、对比表、易错辨析与自测题</strong>。点右上角可随时切回精读模式。
+        </div>
+
+        <!-- 5 分钟骨架卡片 -->
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🎯 本章 5 分钟核心骨架（期末必背 6 句话） <span class="tag-badge tag-exam">高频考点</span></div>
+          <div class="cram-summary-grid" style="margin:10px 0 4px;">
+            <div class="cram-card">
+              <h4>1. 扩散核心两步</h4>
+              <p><strong>Forward（Q 分布）</strong>逐步加噪成 $\mathcal{N}(0,I)$；<strong>Reverse（P 分布）</strong>用神经网络预测噪声 $\epsilon_\theta(x_t,t)$ 逐步去噪。</p>
+            </div>
+            <div class="cram-card">
+              <h4>2. 前向一跳直达</h4>
+              <p>不必循环 $t$ 次，用累积保留率 $\bar{\alpha}_t=\prod \alpha_s$ 直接算出 $x_t=\sqrt{\bar{\alpha}_t}x_0+\sqrt{1-\bar{\alpha}_t}\epsilon$。</p>
+            </div>
+            <div class="cram-card">
+              <h4>3. 不能只减均值噪声</h4>
+              <p>只减估计噪声只是在求条件均值（点），丢掉方差会导致<strong>分布坍塌</strong>（糊成肉色）；必须补回随机性 $\sigma_t z$。</p>
+            </div>
+            <div class="cram-card">
+              <h4>4. DDPM 为何要 1000 步</h4>
+              <p>① 步长足够小，反向真实分布才近似<strong>单峰高斯</strong>；② ELBO 中重构项要求 $x_1$ 与 $x_0$ 分布接近。</p>
+            </div>
+            <div class="cram-card">
+              <h4>5. DDIM 跳步秘诀</h4>
+              <p>打破马尔科夫链，只保<strong>边缘分布 $q(x_t|x_0)$ 一致</strong>；训练不变、采样可跳步，$\sigma_t=0$ 时确定性采样且能量守恒不糊！</p>
+            </div>
+            <div class="cram-card">
+              <h4>6. 单步生成进化路线</h4>
+              <p>DDIM 轨迹弯曲不能 1 步到位；破局靠<strong>拉直路径</strong>（Rectified Flow / Consistency）或<strong>拟合非线性跳步</strong>（GAN / SDS Loss）。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 1: 基本概念与跨模态应用 (P1-P6)
+             ================================================================ -->
+        <h2 id="sec-concept" data-toc="1. 基本概念与跨模态应用"><span class="sec-num">11.1</span> 基本概念：画画为什么要先学会“泼墨毁画”？（对应 P1–P6）</h2>
+
+        <div class="deep-only">
+          <p>
+            回顾前几章的生成模型：<strong>GAN（Chap 3）</strong>让生成器一步从随机噪声直接画出整张高清图，还要跟判别器斗智斗勇，极易模式坍塌、训练不稳定；<strong>VAE（Chap 11）</strong>一步编码解码又容易输出模糊的“均值图”。
+          </p>
+          <div class="callout callout-intuition">
+            <div class="callout-title">💡 大白话类比：把“从零画猫”拆成 1000 道“擦掉一点噪点”的简单题</div>
+            <p>
+              让你直接闭眼一步画出一只毛发根根分明的布偶猫极难；但如果我给你看一张<strong>只撒了 1% 雪花噪点</strong>的猫图，让你把这 1% 噪点擦掉，是不是超简单？
+            </p>
+            <p>
+              <span class="term" data-term="diffusion-model">扩散模型（Diffusion Model）</span> 就是这个思路：<strong>① 先在训练时把真猫图一点点撒满雪花（<span class="term" data-term="forward-process">Forward Process</span>），这样我们就天然拥有了从“微噪”到“纯雪花”的 1000 份带标准答案的考卷；② 再让神经网络从纯雪花出发，每次只做一道“去噪 1%”的小题（<span class="term" data-term="reverse-process">Reverse Process</span>），连做 1000 步就变出了高清图像！</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/diffusion/slide02_forward_reverse_concept.png" alt="课件 P2 Forward 与 Reverse 基本概念" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P2</span>
+            <strong>扩散模型两大过程（DALL·E 2、Imagen 核心骨架）</strong>：上方 <strong>Forward Process</strong> 不断给猫加噪（Add noise）直到变成纯噪点；下方 <strong>Reverse Process</strong> 从纯噪点出发，串联 Denoise 模块一步步去噪还原。
+          </div>
+        </div>
+
+        <h3>1.1 不止画图：语音、文本与离散 Mask-Predict（P3–P6）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>模态</th>
+                <th>代表方法</th>
+                <th>核心痛点与扩散适配方案</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>图像（Image）</strong></td>
+                <td>DDPM、DALL·E 2、Imagen</td>
+                <td>像素值连续，直接在像素空间（或隐空间）叠加高斯噪声即可。</td>
+              </tr>
+              <tr>
+                <td><strong>语音（Speech，P3）</strong></td>
+                <td><strong>WaveGrad</strong></td>
+                <td>音频波形也是连续信号，直接从白噪声逐步去噪还原成清晰语音波形 $y_N \to \dots \to y_0$。</td>
+              </tr>
+              <tr>
+                <td><strong>文本（Text，P4–P5）</strong></td>
+                <td><strong>Diffusion-LM</strong></td>
+                <td><strong>痛点：文字是离散符号，没法直接加连续高斯噪声！</strong><br><strong>解法</strong>：先把词映射成连续的词向量隐空间（Latent Space），在连续向量上加噪去噪，再用 Classifier（如语法树分类器）梯度引导生成，最后映回离散单词。</td>
+              </tr>
+              <tr>
+                <td><strong>离散视觉 Token（P6）</strong></td>
+                <td><strong>Mask-Predict / MaskGIT</strong></td>
+                <td>用 VQ Encoder 把图像变成离散格子 Token；生成时从<strong>全灰色 <code>[MASK]</code></strong> 出发，用双向 Transformer 每轮并行预测并留下高置信度格子，约 7~8 轮就能拼出完整图像！</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/diffusion/slide06_mask_predict.png" alt="课件 P6 Mask-Predict 与 MaskGIT" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P6</span>
+            <strong>离散扩散视角：Mask-Predict / MaskGIT</strong>：上排先通过 VQ 把图像量化为离散 Visual Tokens；中排训练双向 Transformer 还原灰色遮罩；下排展示从 $t=0$ 全灰逐步揭晓出火烈鸟（仅需 $t=0\dots 7$ 步）。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 2: DDPM 直觉与 Q 分布前向/后验数学 (P7-P16)
+             ================================================================ -->
+        <h2 id="sec-ddpm-q" data-toc="2. DDPM 算法与 Q 分布加噪去噪"><span class="sec-num">11.2</span> DDPM 核心：前向一跳直达与不能丢的“随机方差”（对应 P7–P16）</h2>
+
+        <h3>2.1 为什么不能只把预测的噪声减掉就算了？（P7–P8）</h3>
+        <p>
+          看懂 <span class="term" data-term="diffusion-model">DDPM（Denoising Diffusion Probabilistic Models）</span> 算法框之前，先避开最大的直觉陷阱：看课件 P7 上方的对比图——论文里保留方差项 $\sigma_t z$ 能生成清晰的二次元头像，而一旦设 $\sigma_t = 0$（只减噪声），画出来的是一整块<strong>模糊的纯肉色方块</strong>！
+        </p>
+
+        <div class="callout callout-warn exam-highlight">
+          <div class="callout-title">⚠️ 必考机制：为什么直接减预测噪声会“方差丢失 / 分布坍塌”？（P7–P8） <span class="tag-badge tag-exam">高频简答</span></div>
+          <ul>
+            <li>从带噪图 $x_t$ 往回猜 $x_{t-1}$，合理的清晰图其实是一个<strong>很宽的概率分布</strong>（有很多种可能的细节画法）。</li>
+            <li>神经网络学到的噪声 $\epsilon_\theta(x_t, t)$，减掉它后得到的只是这个分布的<strong>“平均值（条件均值）”</strong>——所有可能画面的“平均脸”自然就是一团糊！</li>
+            <li>因此，每一步反向去噪<strong>必须加上随机方差项 $\sigma_t z$（再掷一次骰子）</strong>，才能把样本从平均点重新推回真实的多样分布，避免<span class="term" data-term="variance-collapse">方差丢失（分布坍塌）</span>！</li>
+          </ul>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/diffusion/slide07_ddpm_algo_and_blur.png" alt="课件 P7 DDPM Algorithm 1 & 2 与方差=0模糊对比" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P7</span>
+              <strong>DDPM 训练与采样伪代码</strong>：左上头像清晰，右上 $\sigma_t=0$ 直接糊成单色；下方的 <code>Algorithm 1</code>（训练预测噪声 $\epsilon$）与 <code>Algorithm 2</code>（采样减噪声加 $\sigma_t z$）是全章总纲！
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/diffusion/slide08_variance_collapse_intuition.png" alt="课件 P8 方差丢失直观解释" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P8</span>
+              <strong>方差丢失直观图解</strong>：真实分布很宽（左绿点云），只取均值会缩成一个点（右红点）。采样公式拆成两部分：先减预测平均噪声（确定性均值），再加 $\sigma_t z$ 掷骰子补回多样性！
+            </div>
+          </div>
+        </div>
+
+        <h3>2.2 Q 分布前向加噪：从“连加 $t$ 次”到“一跳直达”（P10–P13）</h3>
+        <div class="callout callout-prereq deep-only">
+          <div class="callout-title">🧩 前置补课：重参数化技巧 &amp; 两个独立高斯相加怎么算？ <span class="tag-badge tag-prereq">补充理解 · 非PPT原文</span></div>
+          <ul>
+            <li><strong>重参数化（Reparameterization）</strong>：若 $y \sim \mathcal{N}(\mu, \sigma^2)$，可以写成 $y = \mu + \sigma \epsilon$，其中 $\epsilon \sim \mathcal{N}(0, 1)$。</li>
+            <li><strong>独立正态叠加公式</strong>：若 $a \epsilon_1 + b \epsilon_2$ 中 $\epsilon_1, \epsilon_2 \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1)$，则方差相加，结果等价于单个高斯变量 $\sqrt{a^2 + b^2}\, \epsilon$！这就是为什么 $\sqrt{\alpha_t \alpha_{t-1}}x_{t-2} + \text{两个噪声}$ 能合并成一个 $\sqrt{1 - \alpha_t \alpha_{t-1}}\epsilon$！</li>
+          </ul>
+        </div>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 1：前向加噪单步递推 vs 一步直达公式（对应 P10–P12）</span>
+            <span class="tag-badge tag-exam">必考公式</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：每一步加噪都在“把旧图缩小一点（乘 $\sqrt{1-\beta_t}$），再混入一点标准噪点（乘 $\sqrt{\beta_t}$）”，保证总能量始终为 1。用递推把所有步骤合并后，训练时抽到第 $t=500$ 步<strong>不需要真的从 1 循环到 500</strong>，直接拿 $\bar{\alpha}_t$ 一步合成 $x_t$！
+          </div>
+          <div class="formula-math">
+            $$\text{单步加噪：}\quad x_t = \sqrt{1-\beta_t}\,x_{t-1} + \sqrt{\beta_t}\,\epsilon_{t-1},\quad \alpha_t = 1 - \beta_t$$
+            $$\text{累积保留率：}\quad \bar{\alpha}_t = \prod_{s=1}^{t} \alpha_s \implies \boxed{x_t = \sqrt{\bar{\alpha}_t}\,x_0 + \sqrt{1-\bar{\alpha}_t}\,\epsilon},\quad \epsilon \sim \mathcal{N}(0, I)$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>$\beta_t \in (0,1)$</strong>：第 $t$ 步加噪方差调度，满足 $\beta_1 &lt; \beta_2 &lt; \dots &lt; \beta_T$</div>
+            <div class="symbol-item"><strong>$\alpha_t = 1-\beta_t$</strong>：单步信号保留比例</div>
+            <div class="symbol-item"><strong>$\bar{\alpha}_t$</strong>：从原图到第 $t$ 步累积留下的信号比例（代码里 <code>torch.cumprod</code>）</div>
+            <div class="symbol-item"><strong>$x_T \to \mathcal{N}(0, I)$</strong>：当 $T$ 很大时 $\bar{\alpha}_T \approx 0$，原图彻底消融成纯高斯噪声</div>
+          </div>
+
+          <details class="worked-example">
+            <summary>🧮 点击展开：手算 2 步前向合并（验证 $\bar{\alpha}_2 = \alpha_1 \alpha_2$）</summary>
+            <div class="worked-body">
+              假设只有两步，且 $\beta_1 = 0.1 \implies \alpha_1 = 0.9$；$\beta_2 = 0.2 \implies \alpha_2 = 0.8$。<br>
+              ① 第 1 步：$x_1 = \sqrt{0.9}\,x_0 + \sqrt{0.1}\,\epsilon_0$。<br>
+              ② 第 2 步代入 $x_1$：
+              $$x_2 = \sqrt{0.8}(\sqrt{0.9}\,x_0 + \sqrt{0.1}\,\epsilon_0) + \sqrt{0.2}\,\epsilon_1 = \sqrt{0.72}\,x_0 + \underbrace{\sqrt{0.08}\,\epsilon_0 + \sqrt{0.2}\,\epsilon_1}_{\text{独立高斯叠加}}$$
+              ③ 两个独立噪声方差相加：$0.08 + 0.20 = 0.28 = 1 - 0.72$！<br>
+              ④ 恰好 $\bar{\alpha}_2 = \alpha_1 \alpha_2 = 0.9 \times 0.8 = \mathbf{0.72}$，所以合并结果就是 $x_2 = \sqrt{0.72}\,x_0 + \sqrt{0.28}\,\epsilon$！
+            </div>
+          </details>
+        </div>
+
+        <!-- 互动实验 1 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 1：前向加噪“一跳直达”实验室（对应 P10–P12）</div>
+            <span class="figure-badge badge-lab">可拖动滑块</span>
+          </div>
+          <div class="lab-desc">
+            拖动时间步 $t \in [0, 1000]$ 并切换线性/余弦调度，实时观察原图信号权重 $\sqrt{\bar{\alpha}_t}$ 如何消退、噪声权重 $\sqrt{1-\bar{\alpha}_t}$ 如何接管画面，以及像素图如何一步直达 $x_t$。
+          </div>
+          <div id="lab-diff-forward"></div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/diffusion/slide10_forward_process.png" alt="课件 P10 Q 分布前向加噪过程" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P10</span>
+            <strong>前向加噪直观链条</strong>：每一步乘以 $\sqrt{1-\beta_t}$ 衰减旧图并加上 $\sqrt{\beta_t}$ 缩放的新噪声，随着 $t$ 增大，雪地猫逐步淹没在标准高斯白噪声中。
+          </div>
+        </div>
+
+        <h3>2.3 真实反向后验 $q(x_{t-1} \mid x_t, x_0)$ 的精确解（P14–P16）</h3>
+        <p class="deep-only">
+          既然要训练神经网络去预测反向每一步的去噪分布，那“标准答案”里的真实反向一步该长什么样？只看 $q(x_{t-1}|x_t)$ 是算不出来的（因为不知道终点 $x_0$ 的先验分布）；但<strong>只要把已知的训练原图 $x_0$ 也放进条件里</strong>，利用贝叶斯公式就能算出一个完全闭式的正态分布！
+        </p>
+
+        <div class="formula-card">
+          <div class="formula-header">
+            <span class="formula-name">📐 核心公式 2：贝叶斯条件后验均值 $\tilde{\mu}_t$ 与后验方差 $\tilde{\beta}_t$（对应 P15–P16）</span>
+            <span class="tag-badge tag-exam">推导要点</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：利用贝叶斯公式 $q(x_{t-1}|x_t,x_0)=\frac{q(x_t|x_{t-1},x_0)q(x_{t-1}|x_0)}{q(x_t|x_0)}$ 配方整理出 $x_{t-1}$ 的二次项与一次项，再把 $x_0 = \frac{x_t - \sqrt{1-\bar{\alpha}_t}\epsilon_t}{\sqrt{\bar{\alpha}_t}}$ 代入消掉 $x_0$，就得到了课本里著名的采样均值公式！
+          </div>
+          <div class="formula-math">
+            $$\tilde{\beta}_t = \tilde{\sigma}_t^2 = \beta_t \cdot \frac{1-\bar{\alpha}_{t-1}}{1-\bar{\alpha}_t},\qquad \tilde{\mu}(x_t, x_0) = \frac{1}{\sqrt{\alpha_t}}\left(x_t - \frac{1-\alpha_t}{\sqrt{1-\bar{\alpha}_t}}\epsilon_t\right)$$
+          </div>
+          <div class="symbol-grid">
+            <div class="symbol-item"><strong>为何要消掉 $x_0$？</strong>因为真正生成画图时手里没有 $x_0$，只有当前的 $x_t$ 和网络猜出的噪声 $\epsilon_\theta(x_t, t)$！</div>
+            <div class="symbol-item"><strong>采样时怎么用？</strong>把真实 $\epsilon_t$ 换成网络预测 $\epsilon_\theta(x_t, t)$，再加 $\sqrt{\tilde{\beta}_t}\,z$ 就是 Algorithm 2 第 4 行！</div>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/diffusion/slide16_q_forward_backward_summary.png" alt="课件 P16 Q 分布前向与反向总结" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P16</span>
+            <strong>一图总览 Q 分布的前向加噪与反向去噪全套公式</strong>：左边列出所有正态分布与均值方差表达式；右边上下对称画出猫图从 $x_0 \to x_T$ 逐步加噪、再从 $x_T \to x_0$ 逐步减均值噪声并加上随机噪声 $z_t$ 还原的完整计算图。
+          </div>
+        </div>
+
+        <!-- ================================================================
+             SECTION 3: 最大似然、ELBO 下界与训练代码 (P17-P24)
+             ================================================================ -->
+        <h2 id="sec-mle-elbo" data-toc="3. 最大似然与 ELBO 损失"><span class="sec-num">11.3</span> 求解 P 分布：为什么训练损失最后只剩预测噪声 MSE？（对应 P17–P24）</h2>
+
+        <p>
+          类似于 Chap 11（无监督学习）中的 VAE，我们想让模型生成的分布 $P_\theta(x)$ 尽可能贴近真实数据分布 $P_{\text{data}}(x)$，即<strong>最大化对数似然 $\log P_\theta(x_0)$（等价于最小化 KL 散度）</strong>。因为直接积分不可解，课件 P18–P19 通过推导证据下界（ELBO）把 $\log P_\theta(x_0)$ 的下界拆成了<strong>三项</strong>：
+        </p>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/diffusion/slide19_ddpm_elbo_three_terms.png" alt="课件 P19 DDPM ELBO 下界三项拆解" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P19</span>
+            <strong>DDPM 证据下界（ELBO）三项分解（必看红框！）</strong>：
+            ① <strong>Reconstruction term</strong>（重构项）：要求最后一步去噪后的 $x_1$ 能精准还原 $x_0$；
+            ② <strong>Prior matching term</strong>（先验匹配项）：要求终点 $x_T$ 分布逼近纯高斯先验 $p(x_T)$（无参数，常数可忽略）；
+            ③ <strong>Denoising matching term</strong>（去噪匹配项）：核心优化目标——让每一步模型分布 $p_\theta(x_{t-1}|x_t)$ 逼近刚才求出的真实后验 $q(x_{t-1}|x_t, x_0)$！
+          </div>
+        </div>
+
+        <div class="callout callout-intuition deep-only">
+          <div class="callout-title">💡 从 KL 散度化简到简单无比的 `F.mse_loss(pred_noise, noise)`（P20–P21）</div>
+          <p>
+            两个高斯分布求 KL 散度，只要像 DDPM 原论文一样<strong>把模型方差 $\Sigma_\theta(x_t, t)$ 直接固定成真实后验方差 $\tilde{\sigma}_t$</strong>（不再让网络猜方差），KL 散度里的 $\log$ 项和方差比值全消成了常数，只剩下两者的均值之差 $\|\tilde{\mu}(x_t, x_0) - \mu_\theta(x_t, t)\|^2$！再把均值拆成 $x_t$ 和噪声 $\epsilon$ 的线性组合并忽略前置系数，损失函数就瞬间化简成了极其优雅的：
+            $$\mathcal{L}_{\text{simple}} = \mathbb{E}_{t, x_0, \epsilon}\Big[\,\|\epsilon - \epsilon_\theta(\sqrt{\bar{\alpha}_t}x_0 + \sqrt{1-\bar{\alpha}_t}\epsilon,\, t)\|^2\,\Big]$$
+          </p>
+        </div>
+
+        <!-- ================================================================
+             SECTION 4: DDPM -> DDIM -> 单步生成进化史 (P25-P41)
+             ================================================================ -->
+        <h2 id="sec-evolution" data-toc="4. DDPM → DDIM → 单步生成进化史"><span class="sec-num">11.4</span> 进化史：DDPM → DDIM → 单步生成（对应 P25–P41）</h2>
+
+        <p>
+          课件第 25–41 页用<strong>五个环环相扣的灵魂拷问</strong>串起了扩散模型的加速演进史——这也是整章最容易出深度理解/简答题的核心！
+        </p>
+
+        <h3>4.1 灵魂拷问 1 &amp; 2：为什么 DDPM 要采样 1000 次且不能跳步？（P26–P27）</h3>
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🔥 DDPM 必须慢步 1000 步的两大理论原因（P26 必背） <span class="tag-badge tag-exam">高频考点</span></div>
+          <ol>
+            <li><strong>论据一（高斯分布假设）</strong>：只有当每一步加噪步长 $\beta_t$ 足够小时，反向的真实条件分布才近似为单峰高斯分布；步子迈大了（比如一次跳几百步），真实分布会变成多峰复杂分布，单峰高斯拟合必崩。</li>
+            <li><strong>论据二（ELBO 损失约束）</strong>：在最大似然下界（P19）的 Reconstruction 项中，当步数很少、$\beta_1$ 很大时，$x_1$ 和 $x_0$ 分布差距巨大，导致重构损失无法被忽略、生成严重失真。</li>
+          </ol>
+        </div>
+
+        <h3>4.2 灵魂拷问 3：DDIM 是如何实现跳步加速的？（P28–P34）</h3>
+        <p>
+          <span class="term" data-term="ddim">DDIM（Denoising Diffusion Implicit Models）</span> 的天才洞察是：<strong>既然 DDPM 慢是因为“相邻两步必须严格服从马尔科夫链”，那我干脆不要马尔科夫链不就行了！</strong>
+        </p>
+        <ul>
+          <li><strong>核心数学替换（<span class="term" data-term="marginal-distribution">边缘分布一致性</span>，P30）</strong>：不要马尔科夫链不会断掉时间联系吗？只要保证<strong>每个时间步对起点的边缘分布 $q(x_t \mid x_0) = \mathcal{N}(\sqrt{\bar{\alpha}_t}x_0, (1-\bar{\alpha}_t)I)$ 始终相同</strong>即可！就像迷雾中无论站在哪个 $t$，手里都有指向终点 $x_0$ 的指南针。</li>
+          <li><strong>神奇结果</strong>：因为边缘分布完全没变，<strong>DDIM 的训练过程和损失函数跟 DDPM 一模一样（直接复用现成训好的 DDPM 权重！）</strong>，只在测试采样时换成非马尔科夫公式即可把 1000 步跳着缩成 20–50 步！</li>
+        </ul>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;">
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/diffusion/slide28_ddim_overview.png" alt="课件 P28 DDIM 四步数学推导" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P28</span>
+              <strong>DDIM 跳步核心四大步骤</strong>：打破马尔科夫依赖 → 构造特定系数配方保边缘分布一致 → 代入网络预测实现任意跨步加速，且当方差 $\sigma_t = 0$ 时采样路径从随机变为完全固定！
+            </div>
+          </div>
+          <div class="figure-card" style="margin:10px 0;">
+            <div class="figure-stage">
+              <img src="../assets/slides/diffusion/slide34_ddim_vs_ddpm.png" alt="课件 P34 DDIM vs DDPM 训练与采样对比" />
+            </div>
+            <div class="figure-caption">
+              <span class="figure-badge badge-slide">原课件 P34</span>
+              <strong>DDPM 与 DDIM 同源异流对比</strong>：左下角可见两者共用<strong>同一套 Algorithm 1 训练流程</strong>；区别仅在于右下角的测试采样公式是否受马尔科夫链束缚。
+            </div>
+          </div>
+        </div>
+
+        <h3>4.3 灵魂拷问 4（压轴神级对比）：为什么 DDIM 设 $\sigma_t=0$ 清晰，而 DDPM 设 $\sigma_t=0$ 却糊成一团？（P36–P40）</h3>
+
+        <div class="formula-card exam-highlight">
+          <div class="formula-header">
+            <span class="formula-name">🔥 核心公式 3：三项分解揭晓“噪声总方差守恒”秘密（对应 P36–P40）</span>
+            <span class="tag-badge tag-exam">压轴原理</span>
+          </div>
+          <div class="formula-plain">
+            <strong>一句话大白话</strong>：神经网络在训练第 $t-1$ 步时，它“见过的世面”里输入的 $x_{t-1}$ 必须严格包含总能量为 $1-\bar{\alpha}_{t-1}$ 的噪声。<strong>DDIM 清零随机项时，会自动把那部分能量补进确定性项（总能量守恒）；而 DDPM 强行清零随机项时，总噪声能量凭空少了一截，网络直接看懵！</strong>
+          </div>
+          <div class="formula-math">
+            $$\text{通用结构：}\quad x_{t-1} = \underbrace{\sqrt{\bar{\alpha}_{t-1}}\,\hat{x}_0}_{\text{① 干净原图}} + \underbrace{\sqrt{1-\bar{\alpha}_{t-1}-\sigma_t^2}\cdot\epsilon_\theta(x_t,t)}_{\text{② 确定性噪声项}} + \underbrace{\sigma_t\,\epsilon}_{\text{③ 随机噪声项}}$$
+            $$\text{DDIM 令 }\sigma_t = 0\text{：}\ \text{Var}_{\text{DDIM}} = \big(\sqrt{1-\bar{\alpha}_{t-1}-0}\big)^2 + 0 = \mathbf{1-\bar{\alpha}_{t-1}}\ \text{（✅ 守恒！）}$$
+            $$\text{DDPM 强行清零 }z\text{：}\ \text{Var}_{\text{DDPM\_Zero}} = \big(\sqrt{1-\bar{\alpha}_{t-1}-\tilde{\beta}_t}\big)^2 + 0 = \mathbf{1-\bar{\alpha}_{t-1}-\tilde{\beta}_t} &lt; 1-\bar{\alpha}_{t-1}\ \text{（❌ 能量缺失！）}$$
+          </div>
+          <details class="worked-example">
+            <summary>🧮 点击展开：一组极小数字看穿 0.60 vs 0.35 的能量缺口</summary>
+            <div class="worked-body">
+              设某中间时刻 $1-\bar{\alpha}_{t-1} = \mathbf{0.60}$，后验随机方差 $\tilde{\beta}_t = \mathbf{0.25}$。<br>
+              • 网络训练时：在 $t-1$ 步看到的输入图片里，噪声方差永远是 <strong>$0.60$</strong>。<br>
+              • <strong>正常 DDPM</strong>：确定性项方差 $(0.60 - 0.25) = 0.35$，随机项方差 $0.25$，总和 $0.35 + 0.25 = \mathbf{0.60}$（正常）。<br>
+              • <strong>强行把 DDPM 随机项变 0</strong>：确定性项还是死板地占 $0.35$，随机项变 $0$，实际总噪声只剩 $\mathbf{0.35}$（比网络期待的 $0.60$ 少了整整 $0.25$！），下一步网络直接把这幅分布畸形的图预测崩。<br>
+              • <strong>DDIM 确定性采样 ($\sigma_t = 0$)</strong>：第②项系数自动变为 $\sqrt{0.60 - 0} = \sqrt{0.60}$，确定性项方差直接涨到 $\mathbf{0.60}$，总方差严丝合缝等于 $0.60$，因此画面清晰锐利且可复现！
+            </div>
+          </details>
+        </div>
+
+        <!-- 互动实验 2 -->
+        <div class="lab-card exam-highlight">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 2：DDPM vs DDIM 方差能量守恒检测仪（P36–P40）</div>
+            <span class="figure-badge badge-lab">必懂交互</span>
+          </div>
+          <div class="lab-desc">
+            亲自切换 <strong>DDPM vs DDIM</strong> 并点击「强行令随机噪声 = 0」，观察能量条如何在 DDPM 中缺损一大块、在 DDIM 中完美自我补齐！
+          </div>
+          <div id="lab-diff-variance"></div>
+        </div>
+
+        <div class="figure-card">
+          <div class="figure-stage">
+            <img src="../assets/slides/diffusion/slide39_ddpm_three_terms.png" alt="课件 P39 DDPM 拆解成确定性+随机三项" />
+          </div>
+          <div class="figure-caption">
+            <span class="figure-badge badge-slide">原课件 P39</span>
+            <strong>P39 核心推导图</strong>：把 DDPM 的后验均值 $\tilde{\mu}$ 重新合并整理成“① 干净原图 $\hat{x}_0$ + ② 死板的确定性噪声项 $\sqrt{1-\bar{\alpha}_{t-1}-\tilde{\beta}_t}\epsilon_\theta$ + ③ 随机噪声项 $\sqrt{\tilde{\beta}_t}\epsilon$”，与 DDIM 公式完全对上号！
+          </div>
+        </div>
+
+        <h3>4.4 灵魂拷问 5：为什么 DDIM 还不能 1 步生成？如何真正做到单步生成？（P35, P41）</h3>
+        <p>
+          即便 DDIM 已经把 1000 步缩到了 20–50 步，仍然不能直接设步数为 1 一步到位（P35）：
+        </p>
+        <ul>
+          <li><strong>论据一</strong>：真实数据的多峰高斯分布，只在步长足够小时才能近似当成单峰高斯分布；</li>
+          <li><strong>论据二</strong>：从纯噪声 $x_T$ 到高清图 $x_0$ 的真实采样轨迹<strong>不是一条直线，而是一条带有弯曲弧度的非线性曲线</strong>！直接从起点拉直一步跨到终点，一定会偏离流形。</li>
+        </ul>
+
+        <!-- 互动实验 3 -->
+        <div class="lab-card">
+          <div class="lab-header">
+            <div class="lab-title">🧪 互动实验 3：采样路径演化（DDPM → DDIM → Rectified Flow 单步）</div>
+            <span class="figure-badge badge-lab">可点击切换</span>
+          </div>
+          <div class="lab-desc">
+            对比三种模型从 $x_T$ 走回 $x_0$ 的轨迹差异，看懂 P41 提出的两大单步破局路线！
+          </div>
+          <div id="lab-diff-trajectory"></div>
+        </div>
+
+        <div class="callout callout-exam exam-highlight">
+          <div class="callout-title">🚀 P41 总结：真正实现“单步生成”的两大路线 <span class="tag-badge tag-exam">考点</span></div>
+          <ul>
+            <li><strong>路线一：改变轨迹设计，强行把采样曲线“拉成直线”</strong>——代表方法：<span class="term" data-term="rectified-flow">Rectified Flow</span>、<strong>Consistency Models</strong>（直线路径一步跨过就不会偏！）。</li>
+            <li><strong>路线二：保留弯曲世界，新增辅助模块直接拟合跳步方向（拟合非线性）</strong>——代表方法：引入 <strong>GAN</strong> 对抗蒸馏（如 <strong>SDXL-Turbo</strong>）、<strong>SDS Loss</strong>。</li>
+          </ul>
+        </div>
+
+        <!-- ================================================================
+             SECTION 5: 互动自测题
+             ================================================================ -->
+        <h2 id="sec-quiz" data-toc="5. 互动自测与期末高频题"><span class="sec-num">11.5</span> 章节互动自测与期末高频简答（共 10 题）</h2>
+
+        <div class="quiz-scoreboard">
+          <div>
+            <strong>📝 客观题即时批改：</strong>
+            <span id="quiz-score" style="color:var(--primary);font-weight:700;"></span>
+          </div>
+          <button class="icon-btn" id="quiz-reset">🔄 重置客观题</button>
+        </div>
+
+        <div class="quiz-container">
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 1</span> 在 DDPM 前向加噪训练时，如果要计算第 $t=600$ 步的带噪图 $x_{600}$，实际代码是怎么算的？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 必须写一个 `for` 循环从 $x_0$ 一步步加噪 600 次</button>
+              <button class="quiz-opt" data-val="B">B. 先用神经网络预测 $x_{599}$ 再加上噪声</button>
+              <button class="quiz-opt" data-val="C">C. 利用累积保留率 $\bar{\alpha}_{600}$，通过公式 $x_t = \sqrt{\bar{\alpha}_t}x_0 + \sqrt{1-\bar{\alpha}_t}\epsilon$ 一步直达</button>
+              <button class="quiz-opt" data-val="D">D. 直接把 $x_0$ 乘以 $1-\beta_{600}$ 作为输入</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P11–P12！前向过程没有可学习参数且各步高斯独立，合并后可通过累积乘积 `alphas_bar` 一步直接合成任意 $t$ 时刻的 $x_t$。</div>
+          </div>
+
+          <div class="quiz-item" data-answer="B">
+            <div class="quiz-q"><span class="quiz-type">单选 2</span> 如果在 DDPM 的测试采样阶段直接令随机方差 $\sigma_t = 0$（每步只减去网络预测的噪声均值），生成的图像通常会？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 变得比原论文更加清晰锐利</button>
+              <button class="quiz-opt" data-val="B">B. 发生方差丢失（分布坍塌），图像糊成模糊一团</button>
+              <button class="quiz-opt" data-val="C">C. 变成纯黑白网格噪点</button>
+              <button class="quiz-opt" data-val="D">D. 自动等价于 Rectified Flow 单步生成</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P7–P8 和 P38–P40！在 DDPM 中强行将随机项清零不仅丢掉多样性，还会使输入给下一层的总噪声方差少掉 $\tilde{\beta}_t$（只有 $1-\bar{\alpha}_{t-1}-\tilde{\beta}_t$），导致图像严重糊掉。</div>
+          </div>
+
+          <div class="quiz-item" data-answer="D">
+            <div class="quiz-q"><span class="quiz-type">单选 3</span> 文本扩散模型（如 Diffusion-LM，课件 P4）不像图像那样直接在原始输入上加高斯噪声，主要原因是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 文本序列太短，加噪 1000 次会溢出</button>
+              <button class="quiz-opt" data-val="B">B. Transformer 不能做扩散模型去噪网络</button>
+              <button class="quiz-opt" data-val="C">C. 文本数据没有标准高斯先验</button>
+              <button class="quiz-opt" data-val="D">D. 文本 Token 是离散符号，需先映射到连续隐空间（Word Vectors）后再加噪去噪</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P4！离散字符无法直接与连续高斯噪声线性相加，因此 Diffusion-LM 在连续词向量隐空间上做扩散（或像 Mask-Predict P6 那样用离散掩码迭代）。</div>
+          </div>
+
+          <div class="quiz-item" data-answer="A">
+            <div class="quiz-q"><span class="quiz-type">单选 4</span> DDIM 能够打破 DDPM 的马尔科夫链限制、实现跳步采样且<strong>无需重新训练模型</strong>，最关键的数学条件是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 保持每个时间步对原图的边缘分布 $q(x_t \mid x_0) = \mathcal{N}(\sqrt{\bar{\alpha}_t}x_0, (1-\bar{\alpha}_t)I)$ 一致</button>
+              <button class="quiz-opt" data-val="B">B. 在训练损失里额外增加了 GAN 判别器损失</button>
+              <button class="quiz-opt" data-val="C">C. 把反向每步都强行拉成了直线路径</button>
+              <button class="quiz-opt" data-val="D">D. 将神经网络改成了自回归 LSTM 结构</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P28–P30！DDIM 只要求边缘分布 $q(x_t|x_0)$ 不变，从而 ELBO 对应的训练目标函数与 DDPM 完全相同，可以直接沿用 DDPM 训好的模型权重！</div>
+          </div>
+
+          <div class="quiz-item" data-answer="C">
+            <div class="quiz-q"><span class="quiz-type">单选 5</span> 为了突破 DDIM 仍无法 1 步生成的瓶颈（如 SDXL-Turbo），课件 P41 总结的两类单步生成思路分别是？</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="A">A. 增大 $\beta_t$ 与取消 ELBO 重构项</button>
+              <button class="quiz-opt" data-val="B">B. 使用更大词表与加深 U-Net 层数</button>
+              <button class="quiz-opt" data-val="C">C. 把采样轨迹拉直（如 Rectified Flow / Consistency Models）或新增模块拟合非线性跳步（如 GAN / SDS Loss）</button>
+              <button class="quiz-opt" data-val="D">D. 改用 Sigmoid 激活函数与 Batch Norm</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：</strong>对应课件 P41 总结页！一是从前后向设计入手拉直轨迹（Rectified Flow / Consistency Models），二是加模块直接拟合跳跃后的方向（GAN / SDS Loss）。</div>
+          </div>
+
+          <div class="quiz-item" data-answer="T">
+            <div class="quiz-q"><span class="quiz-type">判断 6</span> 当 DDIM 采样令随机噪声方差 $\sigma_t = 0$ 时，只要给定相同的初始随机噪声 $x_T$，每次采样生成的最终图像 $x_0$ 是完全确定且清晰的。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：正确！</strong>对应课件 P28 &amp; P36。$\sigma_t=0$ 消除了采样过程中的随机掷骰子，同时确定性噪声项自动补齐到 $\sqrt{1-\bar{\alpha}_{t-1}}$，总噪声方差严格守恒，因此既确定又清晰。</div>
+          </div>
+
+          <div class="quiz-item" data-answer="F">
+            <div class="quiz-q"><span class="quiz-type">判断 7</span> 在求解 DDPM 对数似然下界（ELBO）时，我们只能训练模型从 $x_t$ 直接预测干净原图 $x_0$，不能参数化成预测噪声 $\epsilon$。</div>
+            <div class="quiz-options">
+              <button class="quiz-opt" data-val="T">正确（True）</button>
+              <button class="quiz-opt" data-val="F">错误（False）</button>
+            </div>
+            <div class="quiz-explain"><strong>解析：错误！</strong>恰恰相反，利用 $x_0 = \frac{x_t - \sqrt{1-\bar{\alpha}_t}\epsilon_t}{\sqrt{\bar{\alpha}_t}}$ 代换后，预测均值可以等价转化为直接让神经网络预测加入的噪声 $\epsilon_\theta(x_t, t)$（这也是 DDPM Algorithm 1 的标准写法）。</div>
+          </div>
+
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 8</span> 请给出 DDPM 必须采样约 1000 次且不能随意跳步的两条核心理论依据（对应 P26）。</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>高斯分布近似条件</strong>：只有当每一步扩散步长（$\beta_t$）足够小时，前向与反向条件分布才能在形式上同为单峰高斯分布；步长太大时真实反向后验会变成复杂多峰分布，单峰高斯假设失效。</li>
+                  <li><strong>最大似然下界重构约束</strong>：在 ELBO 的 Reconstruction 项（要求还原 $x_0$）中，只有步数足够多、$x_1$ 与 $x_0$ 的分布足够接近时，这一项重构误差才小到可以忽略；步数太少时 $x_1$ 仍浑浊，损失不可忽略。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 9</span> 为什么在 DDPM 中令方差 $\sigma_t=0$ 会导致画面糊成一片，而在 DDIM 中令 $\sigma_t=0$ 却能生成清晰图像？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>训练分布约束</strong>：根据前向公式，模型在 $t-1$ 时刻训练时，期望输入 $x_{t-1}$ 中包含的总噪声方差必须严格等于 $\text{Var}_{\text{标准}} = 1-\bar{\alpha}_{t-1}$。</li>
+                  <li><strong>DDPM 能量缺损</strong>：DDPM 的采样公式展开后，确定性噪声项系数是 $\sqrt{1-\bar{\alpha}_{t-1}-\tilde{\beta}_t}$，随机噪声项系数是 $\sqrt{\tilde{\beta}_t}$。若强行将随机项清零，实际总噪声方差变成 $1-\bar{\alpha}_{t-1}-\tilde{\beta}_t &lt; 1-\bar{\alpha}_{t-1}$，出现方差能量缺损与分布失配，图像因此崩溃模糊。</li>
+                  <li><strong>DDIM 能量守恒</strong>：DDIM 的确定性噪声项系数是 $\sqrt{1-\bar{\alpha}_{t-1}-\sigma_t^2}$。当 $\sigma_t=0$ 时，随机噪声的能量自动无缝转移到确定性噪声项中，总方差严格保持为 $1-\bar{\alpha}_{t-1}$，符合网络预期，故清晰且确定。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+
+          <div class="quiz-item">
+            <div class="quiz-q"><span class="quiz-type" style="background:var(--amber-soft);color:var(--amber);">期末简答 10</span> 既然 DDIM 已经打破了马尔科夫链并大幅减少采样步数，为什么 DDIM 仍然不能只用 1 步完成高质量生成？</div>
+            <details class="worked-example" style="margin-top:8px;">
+              <summary>👀 点击展开标准采分点参考答案</summary>
+              <div class="worked-body">
+                <ol>
+                  <li><strong>多峰分布近似限制</strong>：真实图像数据是复杂的多高斯/多峰分布，只有在步长足够小时才能近似当成单峰高斯来反推。</li>
+                  <li><strong>非线性弯曲轨迹限制</strong>：从初始纯噪声 $x_T$ 到清晰图像 $x_0$ 的真实采样轨迹是一条带有弯曲角度的非线性曲线（而非直线），强行用 1 步直线从 $x_T$ 跨到 $x_0$ 会严重偏离真实流形导致模糊。</li>
+                </ol>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 章节底部导航 -->
+        <div style="margin-top:46px;padding-top:22px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <a href="chap13.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;">← 上一章：Chap 13 半监督学习</a>
+          <a href="../index.html" class="icon-btn" style="padding:10px 18px;border-radius:10px;background:var(--primary);color:#fff;border-color:var(--primary);">📚 返回全书总览与新旧章节对照</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/auto-render.min.js"></script>
+  <script src="../assets/js/glossary.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/diffusion-widgets.js"></script>
+</body>
+</html>

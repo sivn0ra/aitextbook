@@ -1,4 +1,4 @@
-/* 全书 12 章中英双语术语词典（悬停或点击高亮术语即可查看释义） */
+/* 全书 13 章中英双语术语词典（悬停或点击高亮术语即可查看释义） */
 window.TEXTBOOK_GLOSSARY = {
   "self-attention": {
     "en": "Self-Attention",
@@ -1175,5 +1175,59 @@ window.TEXTBOOK_GLOSSARY = {
     "zh": "图标签传播",
     "def": "先用高斯核相似度与 KNN/ε-邻域把所有有/无标签样本连成加权图，让已知标签像水波一样沿着高权重边（高密度路径）扩散到无标签节点，并用图平滑项 S = yᵀLy 正则化神经网络。",
     "tip": "能完美沿着“双月牙 / 旋转风车”等弯曲流形传递标签！"
+  },
+  "diffusion-model": {
+    "en": "Diffusion Model / DDPM",
+    "zh": "扩散概率模型",
+    "def": "一类先通过前向过程逐步给真实样本叠加高斯噪声直至变成纯噪声、再训练神经网络在反向过程一步步把噪声剥离以生成高清数据的生成模型。",
+    "tip": "代表应用：DALL·E 2、Imagen、Stable Diffusion、WaveGrad。"
+  },
+  "forward-process": {
+    "en": "Forward Process (Diffusion)",
+    "zh": "前向加噪过程（Q 分布）",
+    "def": "不含任何可学习参数的固定过程：每一步按预定方差调度 β_t 保留 √(1-β_t) 倍旧图并掺入 √β_t 倍高斯噪声，最终将任意图像破坏成标准正态噪声 N(0, I)。",
+    "tip": "核心性质：可用累积系数 ᾱ_t 从 x_0 一步直达任意时刻 x_t。"
+  },
+  "reverse-process": {
+    "en": "Reverse Process (Denoising)",
+    "zh": "反向去噪过程（P 分布）",
+    "def": "从纯高斯噪声 x_T 出发，利用训练好的神经网络 ε_θ(x_t, t) 逐帧预测并剥离噪声，逐步恢复出清晰图像 x_0 的采样生成过程。",
+    "tip": "注意：每步不能只减噪声，DDPM 还要按方差项 σ_t z 补回随机性。"
+  },
+  "variance-collapse": {
+    "en": "Variance Collapse",
+    "zh": "方差丢失（分布坍塌）",
+    "def": "生成过程中如果只保留条件分布的均值（确定性减噪声）而丢弃方差项，会让本来宽广的多样分布坍缩成单调平均点，导致图像糊成一片。",
+    "tip": "这就是课件 P7/P8 中 DDPM 设 σ_t=0 会变成纯肉色方块的原因。"
+  },
+  "ddim": {
+    "en": "DDIM (Denoising Diffusion Implicit Models)",
+    "zh": "去噪扩散隐式模型",
+    "def": "打破 DDPM 相邻时间步马尔科夫链限制的加速采样框架：只要保证每步边缘分布 q(x_t|x_0) 不变，就能沿用原 DDPM 权重实现跳步采样（如 20–50 步），且 σ_t=0 时路径完全确定。",
+    "tip": "训练过程与 DDPM 完全一样，仅替换测试采样公式。"
+  },
+  "marginal-distribution": {
+    "en": "Marginal Distribution Consistency",
+    "zh": "边缘分布一致性",
+    "def": "DDIM 得以跳步的核心数学条件：即使去掉相邻步的马尔科夫约束，只要任意时刻 t 对 x_0 的边缘分布始终满足 N(√ᾱ_t x_0, (1-ᾱ_t)I)，模型在任意 t 就都能直接指向 x_0。",
+    "tip": "课件比喻：漫长迷雾中任意时刻手里都有指向终点 x_0 的指南针。"
+  },
+  "deterministic-sampling": {
+    "en": "Deterministic Sampling",
+    "zh": "确定性采样",
+    "def": "在 DDIM 中令随机项方差 σ_t = 0，去掉掷骰子噪声后，只要初始噪声 x_T 固定，生成的图像 x_0 就唯一确定且依然清晰（因为噪声能量已补进确定性项）。",
+    "tip": "这也是为什么 DDIM 支持语义插值和图像编辑（Inversion）。"
+  },
+  "rectified-flow": {
+    "en": "Rectified Flow / Consistency Models",
+    "zh": "流拉直 / 一致性模型",
+    "def": "为了突破 DDIM 采样路径弯曲导致无法一步直达的限制，通过重新设计前向-反向轨迹把弯曲曲线拉直（Rectified Flow），或直接约束轨迹上任意点映射到同一起点（Consistency Models），实现 1–4 步极速生成。",
+    "tip": "另一条单步路线是结合 GAN 或 SDS Loss 直接拟合单步跨度（如 SDXL-Turbo）。"
+  },
+  "mask-predict": {
+    "en": "Mask-Predict / MaskGIT",
+    "zh": "掩码迭代预测（离散扩散）",
+    "def": "先把图像或文本离散化成 Token，生成时从全部被遮罩（Masked）的状态开始，用双向 Transformer 并行预测并保留最确定的部分 Token，迭代几轮逐步揭晓全貌。",
+    "tip": "比逐像素连续加噪更快（仅约 8 步），且天然适配离散文本与 VQ Token。"
   }
 };
